@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0C665F">
+<meta name="description" content="End of Shift reconciliation proof of concept. Demo only.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%230C665F'/%3E%3Cpath d='M4 2.5h8v11l-2-1.3-2 1.3-2-1.3-2 1.3z' fill='none' stroke='white' stroke-width='1.4'/%3E%3C/svg%3E">
+<style>html,body{margin:0;padding:0}</style>
+</head>
+<body>
+<title>End of Shift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a phone-width app (tabs: Today, Capture, EOS report, Records). On wide screens it sits in a device frame beside a demo guide. */
+:root{
+  --bg:#E9EEEC; --surface:#FFFFFF; --surface-2:#F4F7F6; --ink:#14201F; --ink-2:#4D5C5A; --ink-3:#7A8987; --line:#D3DCD9;
+  --accent:#0C665F; --accent-ink:#FFFFFF; --accent-soft:#DCEDE9;
+  --tape:#FCFBF7; --tape-line:#E6E1D6;
+  --ok:#1C7A4B; --ok-soft:#DDF0E5; --warn:#9A5800; --warn-soft:#FBEBD3; --bad:#B3261E; --bad-soft:#F8DEDB;
+  --shadow:0 1px 2px rgba(20,32,31,.06),0 8px 24px rgba(20,32,31,.08);
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1413; --surface:#151F1E; --surface-2:#1B2726; --ink:#E4EDEB; --ink-2:#A2B4B1; --ink-3:#748784; --line:#2A3836;
+  --accent:#55C3B5; --accent-ink:#04201C; --accent-soft:#163A35;
+  --tape:#1D2423; --tape-line:#2E3735;
+  --ok:#72D3A0; --ok-soft:#163326; --warn:#F0B661; --warn-soft:#3A2A12; --bad:#F28A82; --bad-soft:#3D1B19;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1413; --surface:#151F1E; --surface-2:#1B2726; --ink:#E4EDEB; --ink-2:#A2B4B1; --ink-3:#748784; --line:#2A3836;
+  --accent:#55C3B5; --accent-ink:#04201C; --accent-soft:#163A35;
+  --tape:#1D2423; --tape-line:#2E3735;
+  --ok:#72D3A0; --ok-soft:#163326; --warn:#F0B661; --warn-soft:#3A2A12; --bad:#F28A82; --bad-soft:#3D1B19;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+
+html{height:100%;box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-2)}
+.small{font-size:13px}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+
+/* Stage: guide + device on wide screens, full-bleed app on phones */
+.stage{height:100%;display:flex;justify-content:center;align-items:stretch;gap:40px}
+.guide{display:none}
+.device{width:100%;height:100%;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
+@media (min-width:640px){
+  .stage{align-items:center;padding:20px}
+  .device{width:420px;height:min(880px,100%);border:1px solid var(--line);border-radius:30px;box-shadow:var(--shadow)}
+}
+@media (min-width:900px){
+  .guide{display:flex;flex-direction:column;gap:18px;width:360px;max-height:100%;overflow:auto;padding-block:8px}
+}
+.guide h1{font-size:34px;line-height:1.05}
+.guide ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.guide li{padding-left:4px}
+.guide .card{padding:14px 16px}
+
+/* App bar */
+.appbar{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px 10px;display:flex;flex-direction:column;gap:8px;flex:none}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:8px;font-family:var(--f-display);font-weight:700;font-size:20px}
+.brand .mark{width:26px;height:26px;border-radius:7px;background:var(--accent);display:grid;place-items:center}
+.brand .mark svg{width:16px;height:16px}
+.ctx{display:flex;gap:6px;flex-wrap:wrap}
+.chipbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:500}
+.chipbtn svg{width:12px;height:12px;opacity:.6}
+.iconbtn{border:0;background:transparent;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--ink-2)}
+.iconbtn:hover{background:var(--surface-2)}
+.iconbtn svg{width:20px;height:20px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ink-3)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+
+/* Main scroll area */
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{font-size:19px}
+.card h3{font-size:16px}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.row.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:8px;min-width:0}
+.grow{flex:1;min-width:0}
+.hr{height:1px;background:var(--line);margin:2px 0}
+
+/* Buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:11px 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-decoration:none}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.btn.block{width:100%}
+.btn.sm{min-height:34px;padding:6px 11px;font-size:13px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow .btn{flex:1}
+
+/* Pills */
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.accent{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+
+/* Tab bar */
+.tabbar{flex:none;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px 8px}
+.tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;font-size:11.5px;font-weight:600;color:var(--ink-3);border-radius:10px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current="page"]{color:var(--accent)}
+.tab.capture .ring{width:40px;height:40px;margin-top:-18px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 4px 12px rgba(12,102,95,.35);border:3px solid var(--surface)}
+
+/* Checklist */
+.check{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.check .ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);flex:none;color:var(--ink-3)}
+.check .ico.ok{background:var(--ok-soft);color:var(--ok)}
+.check .ico.warn{background:var(--warn-soft);color:var(--warn)}
+.check .ico svg{width:17px;height:17px}
+.check .t{font-weight:600}
+.meter{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
+
+/* Doc type grid */
+.typegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.typeopt{border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 11px;text-align:left;font-size:13.5px;font-weight:600;line-height:1.25;min-height:52px}
+.typeopt small{display:block;font-weight:400;color:var(--ink-3);font-size:11.5px;margin-top:2px}
+.typeopt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.typeopt[aria-pressed="true"] small{color:var(--accent)}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:7px 6px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* Photo strip */
+.photos{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.ph{position:relative;flex:none;width:96px;height:150px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2)}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:top}
+.ph .n{position:absolute;left:6px;top:6px;background:rgba(10,20,19,.72);color:#fff;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px}
+.ph .x{position:absolute;right:4px;top:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(10,20,19,.72);color:#fff;display:grid;place-items:center}
+.ph .x svg{width:14px;height:14px}
+.ph.add{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.3;border-style:dashed;color:var(--accent);font-size:12px;font-weight:600;text-align:center;padding:8px;cursor:pointer}
+.dropzone{border:1.5px dashed var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;align-items:stretch;background:var(--surface)}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Progress */
+.steps{display:flex;flex-direction:column;gap:0}
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0}
+.step .b{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:12px;font-weight:700;color:var(--ink-3);background:var(--surface)}
+.step.done .b{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .b{border-color:var(--accent);color:var(--accent)}
+.step.now .b::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent);animation:pulse 1.1s ease-in-out infinite}
+.step.now .b span{display:none}
+.step .b svg{width:13px;height:13px}
+.step.fail .b{background:var(--bad);border-color:var(--bad);color:#fff}
+@keyframes pulse{0%,100%{transform:scale(.6);opacity:.5}50%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.step.now .b::after{animation:none}}
+
+/* Thermal tape rendering of captured fields */
+.tape{background:var(--tape);border:1px solid var(--tape-line);border-radius:4px;padding:12px 12px 14px;font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums;position:relative;
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 100%,#0000 90deg,#000 0) bottom/12px 6px repeat-x;
+          mask:linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 100%,#0000 90deg,#000 0) bottom/12px 6px repeat-x;padding-bottom:18px}
+.tape .tt{font-weight:600;text-align:center;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.tape .sec{margin-top:10px}
+.tape .sec>.sh{font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:11.5px;color:var(--ink-2);border-bottom:1px dashed var(--tape-line);padding-bottom:3px;margin-bottom:3px;display:flex;justify-content:space-between}
+.tl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:1.5px 0;align-items:baseline}
+.tl .c{color:var(--ink-3);min-width:2ch;text-align:right}
+.tl .v{text-align:right;min-width:8ch}
+.tl.low .v,.tl.low .l{background:var(--warn-soft);color:var(--warn);border-radius:3px}
+.tl.mid .v{text-decoration:underline dotted var(--ink-3)}
+.tl .l{overflow-wrap:anywhere}
+details.sec>summary{cursor:pointer;list-style:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary .sh::after{content:"+";font-weight:600}
+details.sec[open]>summary .sh::after{content:"−"}
+.tablewrap{overflow-x:auto;margin-top:4px}
+table.grid{border-collapse:collapse;width:100%;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums}
+table.grid th,table.grid td{border-bottom:1px dashed var(--tape-line);padding:3px 6px;text-align:right;white-space:nowrap}
+table.grid th:first-child,table.grid td:first-child{text-align:left}
+table.grid th{font-weight:600;color:var(--ink-2);font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+
+/* Key fields / forms */
+.kf{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 10px;align-items:center}
+.kf label{font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+.field{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 10px;min-height:40px;width:100%;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:14px;text-align:right}
+.field.text{font-family:var(--f-body);text-align:left}
+.field:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.field.auto{background:var(--accent-soft);border-color:transparent}
+.field.blank{background:var(--surface-2)}
+.field:disabled{opacity:.85;background:var(--surface-2)}
+.minitable{overflow-x:auto}
+.minitable table{border-collapse:collapse;width:100%;font-size:13px}
+.minitable th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);text-align:right;padding:4px 4px;font-weight:600;white-space:nowrap}
+.minitable th:first-child{text-align:left}
+.minitable td{padding:3px 4px}
+.minitable td:first-child{font-weight:600;font-size:12.5px;white-space:nowrap}
+.minitable .field{min-height:34px;padding:5px 7px;font-size:13px;min-width:78px}
+
+/* Checks */
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.ck .i{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;margin-top:1px}
+.ck .i svg{width:12px;height:12px}
+.ck.ok .i{background:var(--ok-soft);color:var(--ok)}
+.ck.bad .i{background:var(--bad-soft);color:var(--bad)}
+.ck.info .i{background:var(--surface-2);color:var(--ink-3)}
+.ck .d{font-family:var(--f-mono);font-size:12px;color:var(--ink-2)}
+
+/* EOS form */
+.formsec{display:flex;flex-direction:column;gap:10px}
+.paygrid{display:grid;grid-template-columns:minmax(70px,1fr) repeat(var(--cols),minmax(0,1.12fr)) minmax(0,1fr);gap:5px;align-items:center}
+.paygrid .hd{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);text-align:right}
+.paygrid .hd:first-child{text-align:left}
+.paygrid .lb{font-size:13px;font-weight:600;line-height:1.2}
+.paygrid .lb small{display:block;font-weight:400;color:var(--ink-3);font-size:11px}
+.paygrid .field{padding:6px 5px;font-size:12.5px;min-height:38px;letter-spacing:-.02em}
+.paygrid .tot{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px;font-weight:600;padding-right:2px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.paygrid .sum{border-top:2px solid var(--ink);padding-top:8px;margin-top:2px}
+.grade{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2)}
+.grade .g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grade label{font-size:11.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px;font-weight:500}
+.calc{display:flex;justify-content:space-between;font-size:12.5px;gap:8px;flex-wrap:wrap}
+.calc b{font-family:var(--f-mono);font-weight:600}
+.bigfig{font-family:var(--f-display);font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.varbox{border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.varbox.ok{background:var(--ok-soft);color:var(--ok)}
+.varbox.warn{background:var(--warn-soft);color:var(--warn)}
+.varbox.bad{background:var(--bad-soft);color:var(--bad)}
+.varbox.none{background:var(--surface-2);color:var(--ink-2)}
+.srcdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:4px;vertical-align:middle}
+.banner{border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.banner.info{background:var(--accent-soft);color:var(--ink)}
+.banner.warn{background:var(--warn-soft);color:var(--ink)}
+.banner.ok{background:var(--ok-soft);color:var(--ink)}
+.banner svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--accent)}
+.banner.warn svg{color:var(--warn)}
+.banner.ok svg{color:var(--ok)}
+.stickybar{position:sticky;bottom:0;margin:0 -16px -28px;padding:12px 16px 14px;background:linear-gradient(to top,var(--bg) 70%,transparent);display:flex;gap:8px;z-index:2}
+.stickybar .btn{flex:1}
+
+/* Records */
+.rec{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;width:100%}
+.rec:hover{border-color:var(--ink-3)}
+.rec .th{width:44px;height:56px;border-radius:7px;overflow:hidden;flex:none;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink-3)}
+.rec .th img{width:100%;height:100%;object-fit:cover;object-position:top}
+.rec .th svg{width:20px;height:20px}
+.rec .id{font-family:var(--f-mono);font-size:12.5px;font-weight:600}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px}
+.meta dt{color:var(--ink-3)}
+.meta dd{margin:0;font-family:var(--f-mono);font-size:12.5px;overflow-wrap:anywhere}
+pre.json{margin:0;max-height:320px;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11.5px;font-family:var(--f-mono)}
+
+/* Sheet + toast */
+.scrim{position:absolute;inset:0;background:rgba(8,16,15,.42);z-index:20;display:flex;align-items:flex-end}
+.sheet{background:var(--surface);width:100%;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+.sheet .grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 2px}
+.sheet h2{font-size:21px}
+.sample{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface);text-align:left;width:100%}
+.sample img{width:52px;height:68px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line);flex:none}
+.toast{position:absolute;left:16px;right:16px;top:118px;z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:500;box-shadow:var(--shadow);transform:translateY(-12px);opacity:0;transition:.2s;pointer-events:none}
+.toast.show{transform:none;opacity:1}
+.paper{width:100%;border-radius:8px;border:1px solid var(--line)}
+select.field{text-align:left;font-family:var(--f-body)}
+.empty{padding:26px 10px;text-align:center;color:var(--ink-2);display:flex;flex-direction:column;gap:8px;align-items:center}
+.empty svg{width:34px;height:34px;color:var(--ink-3)}
+
+/* v0.2 additions: roles, comparison flags, owner review */
+.tabbar{grid-template-columns:repeat(3,1fr)}
+body[data-role="owner"] .tabbar{display:none}
+.roleseg{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px;margin-left:auto}
+.roleseg button{border:0;background:transparent;border-radius:8px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--ink-2);display:inline-flex;gap:6px;align-items:center}
+.roleseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.badge{min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center;padding:0 5px;line-height:1}
+.typelist{display:flex;flex-direction:column;gap:8px}
+.typeopt.wide{display:flex;gap:12px;align-items:center;min-height:60px}
+.typeopt .ti{width:36px;height:36px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;flex:none;color:var(--ink-2)}
+.typeopt[aria-pressed="true"] .ti{background:var(--surface);color:var(--accent)}
+.typeopt .ti svg{width:20px;height:20px}
+.field.flag{border-color:var(--bad);background:var(--bad-soft);color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.flagcard{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.flagcard.shift{border-left-color:var(--warn)}
+.flagcard .btnrow .btn{flex:none}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cmp>div{background:var(--surface-2);border-radius:8px;padding:6px 8px;min-width:0}
+.cmp .k{font-size:10.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;font-weight:600;line-height:1.2}
+.cmp .v{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.tile .v{font-family:var(--f-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}
+.subrow{display:flex;gap:8px;align-items:center;padding:6px 0 6px 42px;font-size:13px;border:0;background:transparent;width:100%;text-align:left}
+.subrow .mono{margin-left:auto}
+details>summary{cursor:pointer}
+.ownnote{min-height:70px}
+</style>
+
+<div class="stage">
+  <aside class="guide" aria-label="Demo guide">
+    <div class="stack">
+      <span class="eyebrow">PQT · UC-01 End-of-Shift Reconciliation · Proof of concept v0.3</span>
+      <h1>End of Shift</h1>
+      <p class="muted" style="margin:0">Staff photograph the shift paperwork and type the EOS report. The app compares every figure with the receipts, lets staff fix mistakes, and flags anything left over to the business owner.</p>
+    </div>
+    <div class="card">
+      <h3>Demo script</h3>
+      <ol class="small">
+        <li>Tap the date → <b>Demo day</b> (Truganina, Thu 26/11/26). To start fresh, tap <b>i</b> (top right) → <b>Clear data</b>.</li>
+        <li><b>Capture</b> → <b>Use a sample photo</b>. Read and confirm all three: POS 1 and POS 2 EFTPOS Receipts, then the paid-out receipt. Each confirm takes you back to Today.</li>
+        <li><b>EOS report</b> → <b>Type demo entries</b> (the paper figures with two deliberate typing errors) → <b>Check against receipts</b>.</li>
+        <li><b>Level 1, staff:</b> two entries differ. Tap <b>Fix entry</b>, correct them, check again.</li>
+        <li>The shift discrepancies remain (till over, paid outs without a receipt). Add a note and <b>Submit with flags</b>.</li>
+        <li><b>Level 2, owner:</b> switch to <b>Owner</b> at the top. Open the flagged report, view the receipts, <b>Mark as reviewed</b>.</li>
+      </ol>
+    </div>
+    <div class="card" id="svcCard"></div>
+    <p class="small muted" style="margin:0">Prototype. Sample figures are Truganina workshop evidence and are not authenticated. Read only: nothing is sent to Idealpos, NAB or Xero. The Staff / Owner switch stands in for real sign-in roles.</p>
+  </aside>
+
+  <div class="device" id="device">
+    <header class="appbar">
+      <div class="brandrow">
+        <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--accent-ink)"><path d="M4 2.5h8v11l-2-1.3-2 1.3-2-1.3-2 1.3z"/><path d="M6 6h4M6 8.5h4"/></svg></span>End of Shift</div>
+        <div class="roleseg" id="roleSeg" role="group" aria-label="View as"></div>
+        <button class="iconbtn" data-act="about" aria-label="About this demo and service status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      </div>
+      <div class="ctx" id="ctx"></div>
+    </header>
+    <main id="view" aria-live="polite"></main>
+    <nav class="tabbar" aria-label="Sections">
+      <button class="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l2.5 2.5L16 9"/></svg>Today</button>
+      <button class="tab capture" data-tab="capture"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Capture</button>
+      <button class="tab" data-tab="eos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>EOS report</button>
+    </nav>
+    <input type="file" id="fileCam" accept="image/*" capture="environment" class="visually-hidden" tabindex="-1">
+    <input type="file" id="fileLib" accept="image/*" multiple class="visually-hidden" tabindex="-1">
+    <div id="sheetHost"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ───────────── Configuration (site templates from the paper EOS reports) ───────────── */
+const SITES = {
+  TRU: { code:"TRU", name:"Truganina", state:"VIC", tz:"Australia/Melbourne",
+    business:"Pearl Energy Truganina",
+    columns:["POS 1","POS 2"], grades:["ULP 91","P95","PULP 98","Prem Diesel"],
+    payments:["EFTPOS","Manual EFTPOS","AMEX","Motor Pass","Fleet Card","Accounts","Paid In","Paid Out","Other","Safe Drop"] },
+  WWA: { code:"WWA", name:"Wee Waa", state:"NSW", tz:"Australia/Sydney",
+    business:"Pearl Wee Waa NSW",
+    columns:["Shift 1","Shift 2"], grades:["ULP 91","PULP 98","Prem Diesel"],
+    payments:["EFTPOS","Manual EFTPOS","Mobil Card","AMEX","Motor Pass","Fleet Card","Accounts","Paid In","Paid Out","EFT Transfer 2","Safe Drop","Final Drop"] }
+};
+const PAY_KEY = { "EFTPOS":"tender_eftpos", "Manual EFTPOS":"tender_manual_eftpos", "AMEX":"tender_amex", "Mobil Card":"tender_mobil_card",
+  "Motor Pass":"tender_motor_pass", "Fleet Card":"tender_fleet_card", "Accounts":"tender_account", "Paid In":"paid_in", "Paid Out":"paid_out", "Safe Drop":"safe_drop" };
+const TOLERANCE = 5.00; // proposed till tolerance in AUD, to be set per site (open decision)
+const DEMO = { site:"TRU", date:"2026-11-26" };
+
+const MATCH_TOL = 0.005; // staff entries must match the receipt to the cent
+
+const DOC_TYPES = {
+  EOS_SHIFT_REPORT:{ label:"EFTPOS Receipts", sub:"Idealpos end-of-shift printout, one per POS", needsPos:true },
+  PAID_OUT:{ label:"Paid-out receipt", sub:"Cash paid from the till: ice, hot food…", posOptional:true }
+};
+const LEGACY_TYPES = { EFTPOS_SETTLEMENT:"EFTPOS settlement", FUEL_CONTROL_WORKSHEET:"Fuel control worksheet", SAFE_DROP:"Safe drop docket", CASH_COUNT:"Cash count", CARD_RECEIPT:"Card receipt", OTHER:"Other document", AUTO:"Document" };
+const typeLabel = t => DOC_TYPES[t]?.label || LEGACY_TYPES[t] || "Document";
+const TYPE_ICON = {
+  EOS_SHIFT_REPORT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h4"/></svg>',
+  EFTPOS_SETTLEMENT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
+  PAID_OUT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>'
+};
+const KEYS = {
+  EOS_SHIFT_REPORT:'pos_terminal (string, e.g. "POS 1"), audit_no, period_from, period_to (local ISO date-time), gross_sales, promotions, nett_sales, rounding, paid_out, paid_in, tender_cash, tender_eftpos, tender_manual_eftpos, tender_motor_pass, tender_fleet_card, tender_amex, tender_mobil_card, tender_account, cash_out, fuel_sales, shop_sales, safe_drop, cash_expected, cash_actual, cash_variance, fuel_litres_total, fuel_grades [{grade, litres, amount}], number_of_sales, refunds_amount, voids_amount, gst',
+  EFTPOS_SETTLEMENT:'host, terminal_id, settlement_datetime, batches [{batch_no, status, sales_count, sales_amount, cash_count, cash_amount, refunds_count, refunds_amount, net_amount, cards [{scheme, count, amount}]}]',
+  PAID_OUT:'receipt_no, receipt_datetime (local ISO date-time, e.g. "2026-11-25T06:16:12"), pos_terminal, amount (the amount paid out, as a positive number), description (what the cash paid for, including any handwritten note, e.g. "Ice", "Hot food"), supplier, payment_method, clerk'
+};
+const SAMPLES = [
+  { id:"s-pos1", label:"POS 1 · EFTPOS Receipts", sub:"2 photos of one long printout", type:"EOS_SHIFT_REPORT", pos:"POS 1", files:["samples/tru-pos1-eos-part1.jpg","samples/tru-pos1-eos-part2.jpg"] },
+  { id:"s-pos2", label:"POS 2 · EFTPOS Receipts", sub:"2 photos of one printout", type:"EOS_SHIFT_REPORT", pos:"POS 2", files:["samples/tru-pos2-eos-part1.jpg","samples/tru-pos2-eos-part2.jpg"] },
+  { id:"s-paidout", label:"Paid-out receipt · hot food", sub:"Idealpos paid-out slip, $210, dated 25/11/26", type:"PAID_OUT", pos:"", files:["samples/tru-paid-out-251126.jpg"] }
+];
+// Demo entries: the paper figures for 26/11/26 with two deliberate typing errors (synthetic)
+const DEMO_ENTRIES = {
+  pay:{ "POS 1":{ "EFTPOS":39750.14, "Manual EFTPOS":1893.30, "AMEX":0, "Motor Pass":149.27, "Fleet Card":2445.65, "Accounts":163.00, "Paid In":0, "Paid Out":371.50, "Other":0, "Safe Drop":2960.00 },
+        "POS 2":{ "EFTPOS":1644.88, "Manual EFTPOS":0, "AMEX":0, "Motor Pass":0, "Fleet Card":0, "Accounts":0, "Paid In":0, "Paid Out":0, "Other":0, "Safe Drop":0 } },
+  sales:{ total:49267.37, fuel:39808.26, shop:9459.11, litres:18693.48 },
+  litres:{ "ULP 91":5534.82, "P95":1662.22, "PULP 98":1572.13, "Prem Diesel":9924.31 }
+};
+
+/* ───────────── Small helpers ───────────── */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const isNum = v => typeof v === "number" && Number.isFinite(v);
+const round2 = v => Math.round(v * 100) / 100;
+const fmtMoney = v => isNum(v) ? (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-AU", { minimumFractionDigits:2, maximumFractionDigits:2 }) : "—";
+const fmtNum = (v, dp=2) => isNum(v) ? v.toLocaleString("en-AU", { minimumFractionDigits:dp, maximumFractionDigits:dp }) : "—";
+const signed = v => isNum(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2}) : "—";
+function parseNum(s) {
+  if (s === null || s === undefined) return null;
+  if (typeof s === "number") return Number.isFinite(s) ? s : null;
+  let t = String(s).trim(); if (!t) return null;
+  let neg = /^\(.*\)$/.test(t) || /^[-−]/.test(t);
+  t = t.replace(/[()$,\s−-]/g, "");
+  if (!/^\d*\.?\d+$/.test(t)) return null;
+  const v = parseFloat(t); return neg ? -v : v;
+}
+const ddmmyy = iso => { if (!iso) return "—"; const [y,m,d] = iso.split("-"); return `${d}/${m}/${y.slice(2)}`; };
+const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-AU", { weekday:"long" });
+const shortDay = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-AU", { weekday:"short" });
+function fmtStamp(isoTs, tz) {
+  if (!isoTs) return "—";
+  try { return new Intl.DateTimeFormat("en-AU", { timeZone: tz, day:"2-digit", month:"2-digit", year:"2-digit", hour:"numeric", minute:"2-digit", second:"2-digit", hour12:true }).format(new Date(isoTs)).replace(",", ""); }
+  catch { return isoTs; }
+}
+function todayIn(tz) { try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); } catch { return new Date().toISOString().slice(0,10); } }
+function newId(prefix, site, dateIso) {
+  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let r = "";
+  const b = (crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(5)) : Array.from({length:5}, () => Math.random()*256|0));
+  for (const x of b) r += A[x % A.length];
+  return `${prefix}-${site}-${dateIso.slice(2).replace(/-/g,"")}-${r}`;
+}
+async function sha256(buf) {
+  try { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,"0")).join(""); }
+  catch { return null; }
+}
+function posNo(s) { const m = String(s || "").match(/(?:POS|SHIFT|TERMINAL)\s*0*(\d+)/i); return m ? m[1] : null; }
+function gradeKey(s) {
+  const t = String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (/DIESEL/.test(t)) return "DIESEL";
+  if (/98/.test(t)) return "98"; if (/95/.test(t)) return "95"; if (/91|ULP|E10/.test(t)) return "91";
+  return t;
+}
+const ICON = {
+  check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+  x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  dash:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8h8"/></svg>',
+  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17v.5"/></svg>',
+  down:'<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>',
+  sparkle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg>'
+};
+
+// Rows from the shared database can be read-only: work on plain copies
+const mutable = o => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };
+/* ───────────── State ───────────── */
+const state = {
+  role:"staff", tab:"today", site:"TRU", date:null,
+  receipts:[], reports:[], loaded:false,
+  capture:{ stage:"pick", type:"EOS_SHIFT_REPORT", pos:"", photos:[], sampleId:null, recordId:null, progress:null },
+  detailId:null, eos:null, eosKey:null, eosStage:"form", ownerId:null, ownerFilter:"flagged"
+};
+state.date = todayIn(SITES[state.site].tz);
+try { const p = JSON.parse(localStorage.getItem("shiftclose.ctx") || "null"); if (p && SITES[p.site]) { state.site = p.site; state.date = p.date || state.date; } } catch {}
+try { const r = localStorage.getItem("shiftclose.role"); if (r === "owner" || r === "staff") state.role = r; } catch {}
+const svc = { ai:"checking", aiImages:false, maxImages:20, db:"checking", assets:"checking", user:null, uid:null };
+let sampleFn = null, assetsApi = null, userApi = null;
+const blobUrls = new Map(); // photo id -> object URL for this session
+
+/* ───────────── Storage: shared database when available, this device otherwise ───────────── */
+const Store = {
+  db:null, mode:"connecting",
+  async init() {
+    let db = null;
+    try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
+    if (db) { this.db = db; this.mode = "shared"; svc.db = "shared"; this.subscribe(); }
+    else { this.mode = "local"; svc.db = "local"; this.loadLocal(); }
+    renderSvc(); render();
+  },
+  subscribe() {
+    const timer = setTimeout(() => { if (!state.loaded) { state.loadSlow = true; render(); } }, 10000);
+    const onErr = e => { clearTimeout(timer); state.loadError = e?.code || "unavailable"; render(); };
+    this.db.collection("receipts").orderBy("captured_at", "desc").limit(400).onSnapshot(s => {
+      clearTimeout(timer); state.loaded = true; state.loadSlow = false;
+      state.receipts = s.docs.map(d => d.data()).filter(Boolean).map(mutable); onData();
+    }, onErr);
+    this.db.collection("eos_reports").orderBy("updated_at", "desc").limit(200).onSnapshot(s => {
+      state.reports = s.docs.map(d => d.data()).filter(Boolean).map(mutable); onData(true);
+    }, onErr);
+  },
+  loadLocal() {
+    try { const d = JSON.parse(localStorage.getItem("shiftclose.records") || "null"); if (d) { state.receipts = d.receipts || []; state.reports = d.reports || []; } } catch {}
+    state.loaded = true;
+  },
+  saveLocal() { try { localStorage.setItem("shiftclose.records", JSON.stringify({ receipts: state.receipts, reports: state.reports })); } catch {} },
+  async put(coll, doc) {
+    const list = coll === "receipts" ? state.receipts : state.reports;
+    if (this.db) {
+      try { await this.db.collection(coll).doc(doc.id).set(doc); }
+      catch (e) {
+        if (e?.code === "unavailable") { await new Promise(r => setTimeout(r, 600 + Math.random()*600)); await this.db.collection(coll).doc(doc.id).set(doc); }
+        else throw e;
+      }
+      // keep the local copy fresh until the snapshot arrives
+      const i = list.findIndex(x => x.id === doc.id); if (i >= 0) list[i] = doc; else list.unshift(doc);
+    } else {
+      const i = list.findIndex(x => x.id === doc.id); if (i >= 0) list[i] = doc; else list.unshift(doc);
+      this.saveLocal(); onData(coll === "eos_reports");
+    }
+  }
+};
+function onData(reportsChanged) {
+  const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#view");
+  if (state.role === "owner") { if (!typing) render(); else renderRole(); return; }
+  renderRole();
+  if (state.detailId) return;
+  if (state.tab === "eos") {
+    if (reportsChanged && !state.eosDirty) { state.eos = null; if (!typing) render(); }
+    else if (state.eos && state.eosStage === "form" && state.eos.checks_run) refreshFlags();
+    return;
+  }
+  if (state.tab === "capture" && state.capture.stage !== "pick") return; // don't disturb an active capture
+  render();
+}
+
+/* ───────────── Capabilities ───────────── */
+async function initCaps() {
+  const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  const [s, a, u] = await Promise.all([use("sample"), use("assets"), use("user")]);
+  sampleFn = s; assetsApi = a; userApi = u;
+  if (s) {
+    const lim = await s.limits().catch(() => null);
+    svc.aiImages = !!lim?.images; svc.maxImages = lim?.images?.maxCount || 20;
+    svc.ai = svc.aiImages ? "on" : "off";
+  } else svc.ai = "off";
+  svc.assets = a ? "on" : "off";
+  if (u) { try { svc.uid = await u.id(); } catch {} }
+  renderSvc(); render();
+}
+async function nameFor(id) {
+  if (!id) return "Unknown";
+  if (!userApi) return id === svc.uid ? "You" : "Staff member";
+  try { const ps = await userApi.profiles([id]); return (ps[id]?.name) || (id === svc.uid ? "You" : "Staff member"); } catch { return "Staff member"; }
+}
+
+/* ───────────── Rendering shell ───────────── */
+function site() { return SITES[state.site]; }
+function setCtx(siteCode, date) {
+  state.site = siteCode; state.date = date; state.eos = null; state.eosDirty = false; state.eosStage = "form";
+  try { localStorage.setItem("shiftclose.ctx", JSON.stringify({ site: siteCode, date })); } catch {}
+  render();
+}
+function setRole(r) {
+  if (state.tab === "eos" && state.eosDirty) saveDraftLocal();
+  state.role = r; state.detailId = null; state.ownerId = null;
+  try { localStorage.setItem("shiftclose.role", r); } catch {}
+  closeSheet(); render(); $("#view").scrollTop = 0;
+}
+function latestReports() {
+  const m = new Map();
+  state.reports.filter(r => r.status && r.status !== "DRAFT").forEach(r => { const k = r.site + "|" + r.business_date, p = m.get(k); if (!p || (r.revision || 1) > (p.revision || 1)) m.set(k, r); });
+  return [...m.values()].sort((a,b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+}
+const needsReview = r => r.status === "FLAGGED" && !r.owner_review;
+function renderRole() {
+  const q = latestReports().filter(needsReview).length;
+  $("#roleSeg").innerHTML = `<button data-act="role" data-v="staff" aria-pressed="${state.role === "staff"}">Staff</button><button data-act="role" data-v="owner" aria-pressed="${state.role === "owner"}">Owner${q ? `<span class="badge" aria-label="${q} to review">${q}</span>` : ""}</button>`;
+}
+function renderCtx() {
+  const s = site();
+  $("#ctx").innerHTML = state.role === "owner"
+    ? `<span class="small muted">Business owner view · all sites</span>${Store.mode === "local" ? ' <span class="pill warn">This device</span>' : ""}`
+    : `<button class="chipbtn" data-act="pickSite" aria-label="Change site"><span class="dot ok" style="background:var(--accent)"></span>${esc(s.name)} ${esc(s.state)} ${ICON.down}</button>
+    <button class="chipbtn" data-act="ctx"><span class="mono">${esc(shortDay(state.date))} ${esc(ddmmyy(state.date))}</span> ${ICON.down}</button>
+    ${Store.mode === "local" ? '<span class="pill warn" title="Records are saved in this browser only">This device</span>' : ""}`;
+}
+function render() {
+  document.body.dataset.role = state.role;
+  renderRole(); renderCtx();
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.tab === state.tab ? "page" : "false"));
+  const v = $("#view");
+  if (state.detailId) { const r = state.receipts.find(x => x.id === state.detailId); if (r) { v.innerHTML = viewReceipt(r, false); if (v.querySelector("dd[data-uid]")) hydrateNames(); return; } state.detailId = null; }
+  if (state.role === "owner") v.innerHTML = state.ownerId ? viewOwnerReport() : viewOwnerList();
+  else if (state.tab === "today") v.innerHTML = viewToday();
+  else if (state.tab === "capture") v.innerHTML = viewCapture();
+  else if (state.tab === "eos") { v.innerHTML = viewEos(); if (state.eosStage === "form") recalcEos(); }
+  if (v.querySelector("dd[data-uid],[data-uid-name]")) hydrateNames();
+}
+function svcRows() {
+  const lab = { on:["ok","Available"], off:["bad","Not available in this view"], checking:["","Checking…"], shared:["ok","Shared database"], local:["warn","This device only"] };
+  const row = (name, k, note) => `<div class="row between small"><span>${name}</span><span class="row" style="gap:6px"><span class="dot ${lab[k]?.[0]||""}"></span>${esc(lab[k]?.[1]||k)}</span></div>${note ? `<div class="small muted" style="margin-top:-4px">${note}</div>` : ""}`;
+  return row("AI reading (OCR)", svc.ai, svc.ai === "off" ? "Sample photos use pre-read results. For your own photos, type the key figures in from the photo." : "")
+    + row("Records database", svc.db, svc.db === "local" ? "Records are kept in this browser only. Use the same device for the staff and owner views." : "")
+    + row("Photo storage", svc.assets, svc.assets === "off" ? "Small previews are kept with each record instead." : "");
+}
+function renderSvc() { const c = $("#svcCard"); if (c) c.innerHTML = `<h3>Service status</h3>${svcRows()}`; }
+
+/* ───────────── Today ───────────── */
+function dayReceipts() { return state.receipts.filter(r => r.site === state.site && r.business_date === state.date && r.status !== "VOID"); }
+function dayReport() { return state.reports.filter(r => r.site === state.site && r.business_date === state.date).sort((a,b) => (b.revision||1) - (a.revision||1))[0] || null; }
+function rType(r) { return r.document_type || r.doc_type_selected; }
+function rPos(r) { return r.pos || r.key_fields_confirmed?.pos_terminal || r.extraction?.result?.key_fields?.pos_terminal || ""; }
+function kfOf(r) { return r.key_fields_confirmed || r.extraction?.result?.key_fields || {}; }
+function statusPill(st) {
+  const m = { UPLOADED:["", "Saved, not read"], READ:["warn","Check figures"], CONFIRMED:["ok","Confirmed"], OCR_FAILED:["bad","Not read"], MANUAL:["warn","Type figures"],
+    DRAFT:["", "Draft"], SUBMITTED:["ok","Submitted · no flags"], FLAGGED:["bad","Flagged to owner"], SUBMITTED_WITH_GAPS:["warn","Submitted (v0.1)"] }[st] || ["", st];
+  return `<span class="pill ${m[0]}">${esc(m[1])}</span>`;
+}
+function reportPill(r) {
+  if (r.owner_review) return `<span class="pill ok">Reviewed by owner</span>`;
+  if (r.status === "FLAGGED") { const n = r.discrepancies?.length || 0; return `<span class="pill bad">${n} flag${n === 1 ? "" : "s"}</span>`; }
+  return statusPill(r.status);
+}
+function viewToday() {
+  const s = site(), rs = dayReceipts(), rep = dayReport();
+  const isDemo = state.site === DEMO.site && state.date === DEMO.date;
+  const loading = !state.loaded && Store.mode === "shared";
+  const docRow = (label, hits, type, pos) => {
+    const best = hits.find(h => h.status === "CONFIRMED") || hits[0];
+    const st = !best ? "" : best.status === "CONFIRMED" ? "ok" : "warn";
+    return `<div class="check"><span class="ico ${st}">${st === "ok" ? ICON.check : st === "warn" ? ICON.warn : TYPE_ICON[type]}</span>
+      <div class="grow"><div class="t">${esc(label)}</div><div class="small muted">${best ? `<span class="mono">${esc(best.id)}</span>${hits.length > 1 ? ` + ${hits.length - 1} more` : ""}` : "Not captured yet"}</div></div>
+      ${best ? `<button class="btn sm" data-act="openRec" data-id="${esc(best.id)}">View</button>` : `<button class="btn sm primary" data-act="captureFor" data-type="${type}" data-pos="${esc(pos || "")}">Capture</button>`}</div>`;
+  };
+  const tapes = s.columns.map(c => ({ c, hits: rs.filter(r => rType(r) === "EOS_SHIFT_REPORT" && posNo(rPos(r)) === posNo(c)) }));
+  const po = rs.filter(r => rType(r) === "PAID_OUT");
+  const poTotal = round2(po.reduce((a, r) => a + (Math.abs(parseNum(kfOf(r).amount)) || 0), 0));
+  const subm = rep && rep.status !== "DRAFT";
+  const done = tapes.filter(t => t.hits.some(h => h.status === "CONFIRMED")).length + (subm ? 1 : 0);
+  const total = s.columns.length + 1;
+  return `
+    ${state.loadSlow ? `<div class="banner warn">${ICON.warn}<div>Records are taking longer than usual to load.</div></div>` : ""}
+    <div class="card">
+      <div><div class="eyebrow">Shift close · ${esc(dayName(state.date))}</div><h2>${esc(s.name)} ${esc(s.state)} · ${esc(ddmmyy(state.date))}</h2></div>
+      <div class="row between small"><span class="muted">${loading ? "Loading records…" : `${done} of ${total} steps done`}</span><span class="mono small">${Math.round(done / total * 100)}%</span></div>
+      <div class="meter" aria-hidden="true"><i style="width:${done / total * 100}%"></i></div>
+    </div>
+    <div class="card" style="gap:0">
+      <h3 style="margin-bottom:6px">1 · Photograph the receipts</h3>
+      ${tapes.map(t => docRow(`EFTPOS Receipts · ${t.c}`, t.hits, "EOS_SHIFT_REPORT", t.c)).join("")}
+      <div class="check"><span class="ico ${po.length ? "ok" : ""}">${po.length ? ICON.check : TYPE_ICON.PAID_OUT}</span>
+        <div class="grow"><div class="t">Paid-out receipts</div><div class="small muted">${po.length ? `${po.length} receipt${po.length > 1 ? "s" : ""} · ${fmtMoney(poTotal)}` : "One for each cash paid out (ice, hot food…)"}</div></div>
+        <button class="btn sm ${po.length ? "" : "primary"}" data-act="captureFor" data-type="PAID_OUT" data-pos="">${po.length ? "Add" : "Capture"}</button></div>
+      ${po.map(r => { const k = kfOf(r); return `<button class="subrow" data-act="openRec" data-id="${esc(r.id)}"><span>${esc(k.description || "No description")}</span><span class="mono">${esc(fmtMoney(Math.abs(parseNum(k.amount))))}</span></button>`; }).join("")}
+    </div>
+    <div class="card" style="gap:0">
+      <h3 style="margin-bottom:6px">2 · Fill in the EOS report</h3>
+      <div class="check"><span class="ico ${subm ? (rep.status === "FLAGGED" ? "warn" : "ok") : ""}">${subm ? (rep.status === "FLAGGED" ? ICON.warn : ICON.check) : ICON.doc}</span>
+        <div class="grow"><div class="t">Daily Reconciliation (EOS) report</div><div class="small muted">${rep ? `<span class="mono">${esc(rep.id || "Draft")}</span>` : "Not started"}</div></div>
+        ${rep && rep.id ? reportPill(rep) : `<button class="btn sm ${rs.length ? "primary" : ""}" data-tab="eos">Start</button>`}</div>
+      ${rep && rep.status === "FLAGGED" ? `<div class="banner warn" style="margin-top:8px">${ICON.warn}<div>Submitted with ${rep.discrepancies?.length || 0} item${rep.discrepancies?.length === 1 ? "" : "s"} flagged to the business owner.</div></div>` : ""}
+    </div>
+    <p class="small muted" style="margin:0 2px">Capture the receipts first, then type the EOS report. The app compares the two and shows any differences before you submit.</p>`;
+}
+
+/* ───────────── Capture ───────────── */
+function viewCapture() {
+  const c = state.capture, s = site();
+  if (c.stage === "reading") return viewReading();
+  if (c.stage === "review") { const r = state.receipts.find(x => x.id === c.recordId); return r ? viewReceipt(r, true) : `<div class="empty">Loading…</div>`; }
+  const dt = DOC_TYPES[c.type] || DOC_TYPES.EOS_SHIFT_REPORT;
+  const word = s.columns[0].startsWith("Shift") ? "shift" : "POS";
+  const types = Object.entries(DOC_TYPES).map(([k, v]) => `<button class="typeopt wide" data-act="type" data-type="${k}" aria-pressed="${c.type === k}"><span class="ti">${TYPE_ICON[k]}</span><span>${esc(v.label)}<small>${esc(v.sub)}</small></span></button>`).join("");
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Step 1 · Receipts</span><h2 style="font-size:24px">Capture a receipt</h2>
+      <p class="small muted" style="margin:0">Pick what you are photographing. Lay it flat in good light; take a long printout in parts, top to bottom.</p></div>
+    <div class="card"><div class="typelist">${types}</div>
+      ${dt.needsPos || dt.posOptional ? `<label class="stack small" style="gap:4px"><span class="muted">Which ${word}?${dt.posOptional ? " (optional)" : ""}</span>
+        <select class="field" id="posSel">${[`<option value="">${dt.posOptional ? "Not sure" : "Choose…"}</option>`, ...s.columns.map(p => `<option ${c.pos === p ? "selected" : ""}>${esc(p)}</option>`)].join("")}</select></label>` : ""}
+    </div>
+    <div class="card">
+      <div class="row between"><h3>Photo</h3><span class="small muted">${c.photos.length ? `${c.photos.length} photo${c.photos.length > 1 ? "s" : ""} of one document` : ""}</span></div>
+      ${c.photos.length ? `<div class="photos">${c.photos.map((p, i) => `<div class="ph"><img src="${esc(p.url)}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span><button class="x" data-act="rmPhoto" data-i="${i}" aria-label="Remove photo ${i + 1}">${ICON.x}</button></div>`).join("")}
+        <label class="ph add" for="fileCam"><span>+ Add part ${c.photos.length + 1}</span><span class="muted" style="font-weight:400">same document</span></label></div>`
+      : `<div class="dropzone" id="drop">
+          <label class="btn primary block" for="fileCam">${ICON.cam} Take photo</label>
+          <label class="btn block" for="fileLib">${ICON.img} Choose from photos</label>
+          <button class="btn ghost block" data-act="samples">Use a sample photo</button>
+        </div>`}
+      ${c.photos.length ? `<div class="btnrow"><button class="btn" data-act="clearPhotos">Start again</button><button class="btn primary" data-act="read" ${Store.mode === "connecting" ? "disabled" : ""}>${ICON.sparkle} Read and save</button></div>
+        <p class="small muted" style="margin:0">Saved first with a unique ID and time, then read.</p>` : ""}
+    </div>`;
+}
+function viewReading() {
+  const p = state.capture.progress || {};
+  const st = k => p.fail === k ? "fail" : p.done?.includes(k) ? "done" : p.now === k ? "now" : "";
+  const step = (k, n, title, sub) => `<div class="step ${st(k)}"><span class="b"><span>${p.done?.includes(k) ? ICON.check : n}</span></span><div><div style="font-weight:600">${title}</div><div class="small muted">${sub}</div></div></div>`;
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Step 1 · Receipts</span><h2 style="font-size:24px">Reading your receipt</h2></div>
+    <div class="card">
+      <div class="steps">
+        ${step("save", 1, "Save photos as evidence", p.id ? `<span class="mono">${esc(p.id)}</span> · ${esc(p.savedAt || "")}` : "Creating record ID…")}
+        ${step("read", 2, svc.aiImages ? "Read every field with AI" : "Load result", p.readNote || (p.now === "read" ? `Working… ${p.secs||0}s${p.chars ? ` · ${p.chars.toLocaleString()} characters read` : ""}` : "Waiting"))}
+        ${step("check", 3, "Check the arithmetic", p.checkNote || "Totals are added up again to catch misreads")}
+      </div>
+      ${p.now === "read" && svc.aiImages ? `<button class="btn" data-act="stopRead">Stop reading</button>` : ""}
+      ${p.error ? `<div class="banner warn">${ICON.warn}<div>${esc(p.error)}</div></div>${p.fail === "save" ? `<div class="btnrow"><button class="btn" data-act="backToPick">Back</button><button class="btn primary" data-act="read">Try again</button></div>` : `<div class="btnrow"><button class="btn" data-act="toReview">Enter fields by hand</button><button class="btn primary" data-act="retryRead">Try again</button></div>`}` : ""}
+    </div>`;
+}
+
+/* Tiling: long thermal tapes are sliced so each piece keeps legible text after downsizing */
+async function tilesFor(blob, allowTiles) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { imageOrientation:"from-image" }); } catch { bmp = await createImageBitmap(blob); }
+  const w = bmp.width, h = bmp.height, out = [];
+  let segs = [[0, h]];
+  if (allowTiles && h / w > 1.9) {
+    const tileH = Math.round(w * 1.5), ov = Math.round(w * 0.15), step = tileH - ov; segs = [];
+    for (let y = 0; y < h; y += step) { const y1 = Math.min(h, y + tileH); segs.push([y, y1]); if (y1 >= h) break; }
+  }
+  for (const [y0, y1] of segs) {
+    const sh = y1 - y0, sc = Math.min(1, Math.sqrt(1150000 / (w * sh)));
+    const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(sh * sc));
+    cv.getContext("2d").drawImage(bmp, 0, y0, w, sh, 0, 0, cv.width, cv.height);
+    out.push(await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9)));
+  }
+  bmp.close?.();
+  return out;
+}
+async function thumbFor(blob) {
+  let bmp; try { bmp = await createImageBitmap(blob, { imageOrientation:"from-image" }); } catch { bmp = await createImageBitmap(blob); }
+  const sc = Math.min(1, 220 / bmp.width, 520 / bmp.height);
+  const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  const d = { url: cv.toDataURL("image/jpeg", 0.6), w: bmp.width, h: bmp.height }; bmp.close?.(); return d;
+}
+
+function buildPrompt(type, s, date, nPhotos, nImages) {
+  const typeLine = type === "AUTO" ? "a piece of end-of-shift paperwork from a fuel service station (work out which type)" : `${DOC_TYPES[type].label} (${DOC_TYPES[type].sub})`;
+  const keys = type === "AUTO" ? Object.entries(KEYS).map(([k,v]) => `- if ${k}: ${v}`).join("\n") : KEYS[type];
+  return `You are the reading step of a read-only reconciliation tool for fuel service stations in Australia.
+The attached ${nImages > 1 ? `${nImages} images show` : "image shows"} ONE document: ${typeLine}. Site: ${s.business}, ${s.state}. Business date chosen by staff: ${ddmmyy(date)}.
+${nImages > 1 ? `The images are consecutive slices of the same document in order from top to bottom${nPhotos > 1 ? " (the staff member photographed it in parts)" : ""}. Neighbouring slices overlap slightly: include each printed line once only.` : ""}
+
+Do NOT transcribe sensitive details: ABN or ACN numbers, street addresses, phone numbers, email addresses, card or account numbers, approval or auth codes, or people's names (a shared POS login such as "Clerk 1" is fine). Leave those lines out completely.
+Transcribe every other printed, stamped or handwritten field exactly as it appears. Do not calculate, correct, round, reorder or guess. Keep brackets, minus signs, $ signs, commas and decimals as printed. If a value cannot be read, write "?" and give confidence "l".
+
+Reply with only one JSON object:
+{
+ "document_type": one of ${Object.keys(KEYS).map(k => `"${k}"`).join(", ")},
+ "title": the printed title,
+ "printed_by": business or site name as printed, or "",
+ "header": [[label, value, conf], ...],
+ "sections": [{"name": heading as printed, "rows": [[label, count_or_qty, value, conf], ...]}, ...],
+ "tables": [{"name": ..., "columns": [...], "rows": [[cell, ...], ...]}, ...],
+ "handwriting": [{"text": ..., "location": ...}],
+ "key_fields": { ... },
+ "legibility": "good" | "fair" | "poor",
+ "issues": [short notes about anything unclear, cut off or inconsistent]
+}
+conf is "h" (clearly legible), "m" (probably right) or "l" (uncertain). Use "" for an empty count.
+Use "sections" for label / count / value lines, e.g. ["EFTPOS", "622", "39705.14", "h"]. Use "tables" for grids with column headings (cash declaration, department sales, pump readings, tank dips).
+key_fields: ${type === "AUTO" ? "\n" + keys : keys}
+Copy key_fields numbers as plain JSON numbers (brackets mean negative; no $ or commas). Leave out any key whose value is not printed. Never write 0 for a value that is not on the document.`;
+}
+
+async function startRead() {
+  const c = state.capture, s = site();
+  if (!c.photos.length) return;
+  // Duplicate photo check (same bytes already saved)
+  const firstHash = c.photos[0].sha256;
+  if (firstHash && !c.dupOk) {
+    const dup = state.receipts.find(r => r.photos?.some(p => p.sha256 === firstHash));
+    if (dup) return openSheet(`<h2>Already uploaded</h2><p class="small" style="margin:0">This photo was saved before as <b class="mono">${esc(dup.id)}</b> on ${esc(fmtStamp(dup.captured_at, SITES[dup.site]?.tz))}. Uploading it again creates a second record.</p>
+      <div class="btnrow"><button class="btn" data-act="openRec" data-id="${esc(dup.id)}">Open existing</button><button class="btn primary" data-act="dupOk">Upload again</button></div>`);
+  }
+  c.dupOk = false;
+  c.stage = "reading"; c.progress = { now:"save", done:[] }; render();
+  const id = newId("RCP", s.code, state.date);
+  const now = new Date().toISOString();
+  const photos = [];
+  for (const p of c.photos) {
+    let asset = null, assetNote = null;
+    if (assetsApi) { try { const up = await assetsApi.upload(p.blob); asset = { id: up.id, url: up.url, bytes: up.sizeBytes }; } catch (e) { assetNote = e?.code || "upload_failed"; } }
+    photos.push({ sha256: p.sha256, bytes: p.blob.size, width: p.w, height: p.h, source: p.source, asset_id: asset?.id || null, thumb: p.thumb, asset_note: assetNote });
+    if (asset?.url) p.assetUrl = asset.url;
+  }
+  const rec = {
+    id, site: s.code, business_date: state.date, captured_at: now, captured_tz: s.tz, uploaded_by: svc.uid || null,
+    doc_type_selected: c.type, pos: c.pos || "", document_type: c.type === "AUTO" ? null : c.type,
+    status: "UPLOADED", photos, source: c.sampleId ? "sample" : "device", sample_id: c.sampleId || null,
+    extraction: null, key_fields_confirmed: null, corrections: [], checks: []
+  };
+  try { await Store.put("receipts", rec); }
+  catch (e) { c.progress = { fail:"save", done:[], error:`The record could not be saved (${e?.code || "error"}). Check your connection and try again.` }; render(); return; }
+  photos.forEach((ph, i) => blobUrls.set(`${id}:${i}`, c.photos[i].url));
+  c.recordId = id;
+  c.progress = { now:"read", done:["save"], id, savedAt: fmtStamp(now, s.tz), secs:0 }; render();
+  await runExtraction(rec);
+}
+
+let readCtl = null, readTimer = null;
+async function runExtraction(rec) {
+  const c = state.capture, s = SITES[rec.site], t0 = Date.now();
+  const tick = () => { if (state.capture.progress?.now === "read") { state.capture.progress.secs = Math.round((Date.now()-t0)/1000); if (state.tab === "capture") patchReading(); } };
+  clearInterval(readTimer); readTimer = setInterval(tick, 1000);
+  let result = null, engine = null, err = null, tiles = 0;
+  if (svc.aiImages && sampleFn) {
+    try {
+      let imgs = [];
+      for (const p of c.photos) imgs.push(...await tilesFor(p.blob, true));
+      if (imgs.length > svc.maxImages) { imgs = []; for (const p of c.photos) imgs.push(...await tilesFor(p.blob, false)); }
+      if (imgs.length > svc.maxImages) throw { code:"too_many", message:`At most ${svc.maxImages} photos can be read at once.` };
+      tiles = imgs.length;
+      readCtl = new AbortController();
+      result = await sampleFn.json(buildPrompt(c.type, s, rec.business_date, c.photos.length, imgs.length), {
+        images: imgs, modelTier: "default", signal: readCtl.signal,
+        onText: ({ text }) => { if (state.capture.progress) { state.capture.progress.chars = text.length; } }
+      });
+      engine = "Claude vision (artifact sample capability, default tier)";
+      if (!result || typeof result !== "object" || !Array.isArray(result.sections)) throw { code:"invalid_json", message:"The reply was not in the expected shape." };
+    } catch (e) { err = e; result = null; }
+  }
+  if (!result && rec.sample_id && err?.code !== "cancelled") {
+    try { const all = await (await fetch("samples/extractions.json")).json(); result = all[rec.sample_id]; engine = "Pre-read sample result (AI reading not available in this view)"; } catch {}
+  }
+  clearInterval(readTimer); readCtl = null;
+  const doneAt = new Date().toISOString();
+  if (!result) {
+    const why = err?.code === "cancelled" ? "Reading was stopped." : err?.code === "not_granted" ? "AI reading was not allowed for this page." : err?.code === "rate_limited" ? "Too many reads just now. Wait a minute and try again." : err?.code === "image_rejected" ? "The photo could not be used. Try a clearer photo." : !svc.aiImages ? "AI reading is not available in this view." : `The receipt could not be read (${err?.code || "error"}).`;
+    rec.status = "OCR_FAILED"; rec.extraction = { engine: engine || "none", extracted_at: doneAt, error: err?.code || "unavailable" };
+    await Store.put("receipts", rec).catch(() => {});
+    c.progress = { ...c.progress, now:null, fail:"read", error: why + " The photos are saved; you can enter the key fields by hand." };
+    render(); return;
+  }
+  const type = result.document_type && KEYS[result.document_type] ? result.document_type : (c.type !== "AUTO" ? c.type : "OTHER");
+  rec.document_type = type;
+  if (!rec.pos && result.key_fields?.pos_terminal) { const n = posNo(result.key_fields.pos_terminal); const col = s.columns.find(x => posNo(x) === n); if (col) rec.pos = col; }
+  result = scrubSensitive(result);
+  rec.extraction = { engine, extracted_at: doneAt, duration_ms: Date.now() - t0, images_sent: tiles || null, result };
+  rec.key_fields_confirmed = JSON.parse(JSON.stringify(result.key_fields || {}));
+  rec.checks = checksFor(type, rec.key_fields_confirmed);
+  rec.status = "READ";
+  await Store.put("receipts", rec).catch(() => {});
+  const bad = rec.checks.filter(x => !x.ok).length;
+  c.progress = { ...c.progress, now:null, done:["save","read","check"], readNote:`${countFields(result)} fields captured`, checkNote: rec.checks.length ? (bad ? `${bad} of ${rec.checks.length} checks need a look` : `All ${rec.checks.length} checks add up`) : "No totals to check on this document" };
+  render();
+  setTimeout(() => { if (state.capture.recordId === rec.id && state.capture.stage === "reading") { state.capture.stage = "review"; render(); $("#view").scrollTop = 0; } }, 900);
+}
+function patchReading() { const v = $("#view"); if (v && state.capture.stage === "reading") v.innerHTML = viewReading(); }
+function countFields(r) { let n = (r.header||[]).length; (r.sections||[]).forEach(s => n += (s.rows||[]).length); (r.tables||[]).forEach(t => n += (t.rows||[]).length * Math.max(1,(t.columns||[]).length-1)); return n; }
+
+/* Sensitive details are never stored: drop lines that look like an ABN/ACN, address, phone, email or card number */
+const SENSITIVE_LABEL = /\b(abn|acn|address|addr|street|phone|tel|mobile|email|e-mail|card ?no|card number|pan|account no|bsb|auth(orisation)? code|approval code|signed|signature|name)\b/i;
+const SENSITIVE_VALUE = [/\b\d{2}\s?\d{3}\s?\d{3}\s?\d{3}\b/, /\bA\.?C\.?N\.?\s?\d/i, /\bABN\b/i, /[\w.+-]+@[\w-]+\.[\w.]+/, /\b\d{1,4}\s+[A-Za-z]+\s+(Rd|Road|St|Street|Ave|Avenue|Hwy|Highway|Dr|Drive|Pde|Parade|Ln|Lane|Cres|Ct|Pl)\b/i, /\b(?:\d{4}[ -]?){3}\d{1,7}\b/, /(?:\+61\s?|\b0)[2-478]\d{2}[ -]?\d{3}[ -]?\d{3}\b/];
+function isSensitive(...parts) { const t = parts.filter(x => x !== undefined && x !== null).join(" "); return SENSITIVE_LABEL.test(String(parts[0] ?? "")) || SENSITIVE_VALUE.some(re => re.test(t)); }
+function scrubSensitive(res) {
+  if (!res || typeof res !== "object") return res;
+  const r = JSON.parse(JSON.stringify(res)); let n = 0;
+  const keep = (row, label, ...vals) => { if (isSensitive(label, ...vals)) { n++; return false; } return true; };
+  if (Array.isArray(r.header)) r.header = r.header.filter(h => keep(h, h?.[0], h?.[1]));
+  (r.sections || []).forEach(sec => { if (Array.isArray(sec.rows)) sec.rows = sec.rows.filter(x => keep(x, x?.[0], x?.[2])); });
+  (r.tables || []).forEach(t => { if (Array.isArray(t.rows)) t.rows = t.rows.filter(x => keep(x, "", ...(x || []))); });
+  if (Array.isArray(r.handwriting)) r.handwriting = r.handwriting.filter(hw => keep(hw, "", hw?.text));
+  if (r.printed_by && isSensitive("", r.printed_by)) { r.printed_by = ""; n++; }
+  if (r.key_fields && typeof r.key_fields === "object") for (const k of ["abn","acn","address","phone","email","terminal_id","card_number","approval_code"]) if (k in r.key_fields) { delete r.key_fields[k]; n++; }
+  if (n) r.issues = [...(r.issues || []), `${n} sensitive detail${n === 1 ? " was" : "s were"} left out (ABN, address, phone, email, card number or name).`];
+  return r;
+}
+
+/* Deterministic checks: the rules decide, AI only reads */
+function checksFor(type, k) {
+  const out = [], near = (a,b) => Math.abs(a-b) < 0.015, n = v => isNum(v);
+  if (type === "EOS_SHIFT_REPORT") {
+    if (n(k.gross_sales) && n(k.promotions) && n(k.nett_sales)) { const v = round2(k.gross_sales - Math.abs(k.promotions)); out.push({ name:"Gross sales less promotions equals nett sales", ok: near(v, k.nett_sales), detail:`${fmtMoney(k.gross_sales)} − ${fmtMoney(Math.abs(k.promotions))} = ${fmtMoney(v)}; tape says ${fmtMoney(k.nett_sales)}` }); }
+    if (n(k.fuel_sales) && n(k.shop_sales) && n(k.nett_sales)) { const v = round2(k.fuel_sales + k.shop_sales); out.push({ name:"Fuel plus shop equals nett sales", ok: near(v, k.nett_sales), detail:`${fmtMoney(k.fuel_sales)} + ${fmtMoney(k.shop_sales)} = ${fmtMoney(v)}; tape says ${fmtMoney(k.nett_sales)}` }); }
+    if (Array.isArray(k.fuel_grades) && k.fuel_grades.length && n(k.fuel_sales)) { const v = round2(k.fuel_grades.reduce((a,g) => a + (parseNum(g.amount) || 0), 0)); out.push({ name:"Fuel grades add up to fuel sales", ok: near(v, k.fuel_sales), detail:`Grades total ${fmtMoney(v)}; tape says ${fmtMoney(k.fuel_sales)}` }); }
+    if (Array.isArray(k.fuel_grades) && k.fuel_grades.length && n(k.fuel_litres_total)) { const v = round2(k.fuel_grades.reduce((a,g) => a + (parseNum(g.litres) || 0), 0)); out.push({ name:"Grade litres add up to total litres", ok: Math.abs(v - k.fuel_litres_total) < 0.02, detail:`${fmtNum(v)} L vs ${fmtNum(k.fuel_litres_total)} L` }); }
+  }
+  if (type === "EFTPOS_SETTLEMENT" && Array.isArray(k.batches)) {
+    k.batches.forEach(b => {
+      if (Array.isArray(b.cards) && n(parseNum(b.net_amount))) { const v = round2(b.cards.reduce((a,c) => a + (parseNum(c.amount) || 0), 0)); out.push({ name:`Batch ${b.batch_no || "?"}: card subtotals equal net amount`, ok: near(v, parseNum(b.net_amount)), detail:`Cards ${fmtMoney(v)}; net ${fmtMoney(parseNum(b.net_amount))}` }); }
+      const sa = parseNum(b.sales_amount), ca = parseNum(b.cash_amount), ra = parseNum(b.refunds_amount), na = parseNum(b.net_amount);
+      if ([sa,ca,ra,na].every(n)) { const v = round2(sa + ca - ra); out.push({ name:`Batch ${b.batch_no || "?"}: sales + cash-out − refunds equals net`, ok: near(v, na), detail:`${fmtMoney(sa)} + ${fmtMoney(ca)} − ${fmtMoney(ra)} = ${fmtMoney(v)}` }); }
+    });
+  }
+  if (type === "PAID_OUT") { const a = parseNum(k.amount); out.push({ name:"Paid-out amount found", ok: isNum(a) && a !== 0, detail: isNum(a) ? fmtMoney(Math.abs(a)) : "Not read: type it in from the photo" }); }
+  if (type === "FUEL_CONTROL_WORKSHEET" && Array.isArray(k.tanks)) {
+    k.tanks.forEach(t => {
+      const p = parseNum(t.previous_dip), d = parseNum(t.delivery), c = parseNum(t.current_dip), s = parseNum(t.dip_sales);
+      if ([p,d,c,s].every(n)) out.push({ name:`${t.grade}: dips agree with dip sales`, ok: Math.abs(p + d - c - s) < 0.5, detail:`${p} + ${d} − ${c} = ${round2(p+d-c)} L; sheet says ${s} L` });
+    });
+  }
+  return out;
+}
+
+/* Receipt review / detail */
+function photoSrc(r, i) { return blobUrls.get(`${r.id}:${i}`) || (r.photos[i]?.asset_id ? "/_blob/" + r.photos[i].asset_id : r.photos[i]?.thumb); }
+function viewReceipt(r, inCapture) {
+  const s = SITES[r.site] || site(), res = r.extraction?.result, kf = r.key_fields_confirmed || {};
+  const editable = state.role === "staff" && ["READ","MANUAL","OCR_FAILED","UPLOADED"].includes(r.status);
+  const type = rType(r);
+  const bad = (r.checks || []).filter(x => !x.ok);
+  return `
+    ${inCapture ? `<span class="eyebrow">Step 1 · Check and confirm</span>` : `<button class="btn sm ghost" style="align-self:flex-start;padding-left:0" data-act="closeDetail">‹ Back</button>`}
+    <h2 style="font-size:22px">${esc(typeLabel(type))}${r.pos ? ` · ${esc(r.pos)}` : ""}</h2>
+    <div class="card">
+      <div class="row between"><span class="mono" style="font-weight:600">${esc(r.id)}</span>${statusPill(r.status)}</div>
+      <div class="small muted">${esc(s.name)} · business date ${esc(ddmmyy(r.business_date))} · saved ${esc(fmtStamp(r.captured_at, s.tz))}${r.source === "sample" ? " · sample photo" : ""}</div>
+      <div class="photos">${r.photos.map((p, i) => `<a class="ph" href="${esc(photoSrc(r, i))}" target="_blank" rel="noopener" aria-label="Open photo ${i + 1}"><img src="${esc(photoSrc(r, i))}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span></a>`).join("")}</div>
+    </div>
+    ${r.checks?.length ? `<div class="card">${bad.length
+        ? `<h3>${bad.length} total${bad.length > 1 ? "s don't" : " doesn't"} add up</h3><div class="stack">${r.checks.map(ck => `<div class="ck ${ck.ok ? "ok" : "bad"}"><span class="i">${ck.ok ? ICON.check : ICON.x}</span><div><div>${esc(ck.name)}</div><div class="d">${esc(ck.detail)}</div></div></div>`).join("")}</div><p class="small muted" style="margin:0">Usually a misread figure: compare it with the photo.</p>`
+        : `<div class="ck ok"><span class="i">${ICON.check}</span><div><div><b>${r.checks.length === 1 ? esc(r.checks[0].name) : `All ${r.checks.length} totals add up`}</b></div><div class="d">${r.checks.length === 1 ? esc(r.checks[0].detail) : r.checks.map(c => esc(c.name)).join(" · ")}</div></div></div>`}</div>` : ""}
+    <div class="card">
+      <div class="row between"><h3>Key figures</h3><span class="small muted">${editable ? "Compare with the photo" : r.status === "CONFIRMED" ? "Confirmed" : ""}</span></div>
+      ${keyFieldsHtml(kf, type, editable)}
+      ${editable ? `<p class="small muted" style="margin:0">Change a figure only if the photo clearly shows something different. The original reading is kept.</p>` : ""}
+      ${r.corrections?.length ? `<div class="small"><b>${r.corrections.length} correction${r.corrections.length > 1 ? "s" : ""}:</b> ${r.corrections.map(x => `<span class="mono">${esc(x.field)}</span> ${esc(String(x.from ?? "blank"))} → ${esc(String(x.to ?? "blank"))}`).join("; ")}</div>` : ""}
+    </div>
+    ${res ? `<div class="card"><details><summary class="row between"><b>Everything captured</b><span class="small muted">${countFields(res)} fields, as printed</span></summary>
+        <div class="stack" style="margin-top:10px">${tapeHtml(res)}
+        ${res.issues?.length ? `<div class="banner warn">${ICON.warn}<div>${res.issues.map(esc).join("<br>")}</div></div>` : ""}
+        <details><summary class="small" style="color:var(--accent);font-weight:600">Show raw JSON</summary><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details>
+        <div class="small muted">Read by: ${esc(r.extraction?.engine || "—")}${r.extraction?.images_sent ? ` · ${r.extraction.images_sent} image slices` : ""}</div></div></details></div>`
+      : r.status === "OCR_FAILED" || r.status === "MANUAL" ? `<div class="banner warn">${ICON.warn}<div>This receipt was not read automatically. Type the key figures above from the photo.</div></div>` : ""}
+    <div class="card"><details><summary class="row between"><b>Evidence record</b><span class="small muted">ID, time, fingerprint</span></summary>
+      <dl class="meta" style="margin-top:10px">
+        <dt>Saved by</dt><dd data-uid="${esc(r.uploaded_by || "")}">${r.uploaded_by && r.uploaded_by === svc.uid ? "You" : "—"}</dd>
+        ${r.extraction?.extracted_at ? `<dt>Read</dt><dd>${esc(fmtStamp(r.extraction.extracted_at, s.tz))}${r.extraction.duration_ms ? ` · ${Math.round(r.extraction.duration_ms / 1000)}s` : ""}</dd>` : ""}
+        ${r.confirmed_at ? `<dt>Confirmed</dt><dd>${esc(fmtStamp(r.confirmed_at, s.tz))}</dd>` : ""}
+        ${r.photos.map((p, i) => `<dt>Photo ${i + 1}</dt><dd>SHA-256 ${esc(p.sha256 ? p.sha256.slice(0, 16) + "…" : "n/a")} · ${esc(p.width || "?")}×${esc(p.height || "?")} · ${Math.round((p.bytes || 0) / 1024)} KB</dd>`).join("")}
+      </dl></details></div>
+    ${editable ? `<div class="stickybar"><button class="btn" data-act="${inCapture ? "captureNext" : "closeDetail"}">${inCapture ? "Later" : "Back"}</button><button class="btn primary" data-act="confirm" data-id="${esc(r.id)}">${ICON.check} Confirm figures</button></div>`
+      : inCapture ? `<div class="stickybar"><button class="btn" data-tab="today">Done</button><button class="btn primary" data-act="captureNext">${ICON.cam} Capture next</button></div>` : ""}`;
+}
+const KF_LABEL = { pos_terminal:"POS / terminal", audit_no:"Audit #", period_from:"Period from", period_to:"Period to", gross_sales:"Gross sales", promotions:"Promotions", nett_sales:"Nett sales", rounding:"Rounding", paid_out:"Paid out", paid_in:"Paid in", tender_cash:"Cash tendered", tender_eftpos:"EFTPOS", tender_manual_eftpos:"Manual EFTPOS", tender_motor_pass:"Motor Pass", tender_fleet_card:"Fleet Card", tender_amex:"AMEX", tender_mobil_card:"Mobil Card", tender_account:"Account", cash_out:"Cash out", fuel_sales:"Fuel sales", shop_sales:"Shop sales", safe_drop:"Safe drop amount", cash_expected:"Cash expected", cash_actual:"Cash actual", cash_variance:"Cash variance", fuel_litres_total:"Fuel litres total", number_of_sales:"Number of sales", refunds_amount:"Refunds", voids_amount:"Voids", gst:"GST", host:"Host", terminal_id:"Terminal ID", settlement_datetime:"Settled at", amount:"Amount", worksheet_date:"Worksheet date", receipt_no:"Receipt #", receipt_datetime:"Date and time", description:"What it was for", payment_method:"Paid by", clerk:"POS login", supplier:"Supplier" };
+const TEXT_KEYS = new Set(["receipt_no","pos_terminal","audit_no","period_from","period_to","host","terminal_id","settlement_datetime","worksheet_date","supplier","invoice_no","invoice_datetime","description","payment_method","merchant","receipt_datetime","card_type","approval_code","clerk","docket_datetime","count_datetime","document_date"]);
+function keyFieldsHtml(kf, type, editable) {
+  const keys = Object.keys(kf);
+  const scal = keys.filter(k => !Array.isArray(kf[k]) && (typeof kf[k] !== "object" || kf[k] === null));
+  const arrs = keys.filter(k => Array.isArray(kf[k]));
+  if (!keys.length && !editable) return `<p class="small muted" style="margin:0">No key fields.</p>`;
+  const base = type === "EOS_SHIFT_REPORT" ? ["pos_terminal","nett_sales","fuel_sales","shop_sales","tender_eftpos","tender_manual_eftpos","tender_motor_pass","tender_fleet_card","tender_amex","tender_account","paid_out","safe_drop","fuel_litres_total"] : type === "PAID_OUT" ? ["amount","description","receipt_datetime","receipt_no"] : [];
+  const all = [...new Set([...base.filter(b => editable || b in kf), ...scal])];
+  const show = v => isNum(v) && !Number.isInteger(v) ? v.toFixed(Math.max(2, (String(v).split(".")[1] || "").length)) : v;
+  const inp = (path, v, isText) => `<input class="field ${isText ? "text" : ""} ${v === null || v === undefined || v === "" ? "blank" : ""}" data-kf="${esc(path)}" value="${esc(show(v) ?? "")}" ${isText ? "" : 'inputmode="decimal"'} ${editable ? "" : "disabled"} placeholder="${editable ? "not printed" : ""}" aria-label="${esc(KF_LABEL[path] || path)}">`;
+  let html = `<div class="kf">${all.map(k => `<label>${esc(KF_LABEL[k] || k.replace(/_/g," "))}</label>${inp(k, kf[k], TEXT_KEYS.has(k))}`).join("")}</div>`;
+  for (const a of arrs) {
+    const rows = kf[a].filter(x => x && typeof x === "object");
+    if (!rows.length) continue;
+    const cols = [...new Set(rows.flatMap(o => Object.keys(o)))].filter(c => !Array.isArray(rows[0][c]));
+    const nested = [...new Set(rows.flatMap(o => Object.keys(o)))].filter(c => rows.some(o => Array.isArray(o[c])));
+    html += `<div class="eyebrow" style="margin-top:6px">${esc(a.replace(/_/g," "))}</div><div class="minitable"><table><thead><tr>${cols.map(c => `<th>${esc(c.replace(/_/g," "))}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((o,i) => `<tr>${cols.map((c,j) => j === 0 ? `<td>${esc(o[c])}</td>` : `<td>${inp(`${a}.${i}.${c}`, o[c], typeof o[c] === "string" && parseNum(o[c]) === null)}</td>`).join("")}</tr>
+        ${nested.map(nk => Array.isArray(o[nk]) ? `<tr><td colspan="${cols.length}" class="small muted" style="font-weight:400">${esc(nk)}: ${o[nk].map(x => esc(`${x.scheme || x.description || x.denomination || ""} ${x.count ?? x.qty ?? ""} × ${fmtMoney(parseNum(x.amount))}`)).join(" · ")}</td></tr>` : "").join("")}`).join("")}
+    </tbody></table></div>`;
+  }
+  return html;
+}
+function tapeHtml(res) {
+  const confCls = c => c === "l" ? "low" : c === "m" ? "mid" : "";
+  const head = (res.header || []).map(h => `<div class="tl ${confCls(h[2])}"><span class="l">${esc(h[0])}</span><span class="c"></span><span class="v">${esc(h[1])}</span></div>`).join("");
+  const secs = (res.sections || []).map((s,i) => `<details class="sec" ${i < 3 ? "open" : ""}><summary><div class="sh"><span>${esc(s.name)} · ${(s.rows||[]).length}</span></div></summary>
+      ${(s.rows || []).map(r => `<div class="tl ${confCls(r[3])}"><span class="l">${esc(r[0])}</span><span class="c">${esc(r[1])}</span><span class="v">${esc(r[2])}</span></div>`).join("")}</details>`).join("");
+  const tabs = (res.tables || []).map(t => `<details class="sec"><summary><div class="sh"><span>${esc(t.name)} · ${(t.rows||[]).length} rows</span></div></summary>
+      <div class="tablewrap"><table class="grid"><thead><tr>${(t.columns||[]).map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${(t.rows||[]).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`).join("");
+  const hw = (res.handwriting || []).length ? `<div class="sec"><div class="sh"><span>Handwriting</span></div>${res.handwriting.map(h => `<div class="tl"><span class="l">${esc(h.text)}</span><span class="c"></span><span class="v">${esc(h.location||"")}</span></div>`).join("")}</div>` : "";
+  return `<div class="tape"><div class="tt">${esc(res.title || "Document")}</div>${res.printed_by ? `<div style="text-align:center" class="muted">${esc(res.printed_by)}</div>` : ""}${head}${secs}${tabs}${hw}</div>
+    <div class="row small muted" style="gap:14px;flex-wrap:wrap"><span><span class="mono" style="text-decoration:underline dotted">0.00</span> probably right</span><span><span class="mono" style="background:var(--warn-soft);color:var(--warn);padding:0 3px;border-radius:3px">0.00</span> uncertain, check the photo</span></div>`;
+}
+function setDeep(obj, path, val) { const ps = path.split("."); let o = obj; for (let i = 0; i < ps.length-1; i++) o = o[ps[i]]; o[ps[ps.length-1]] = val; }
+function getDeep(obj, path) { return path.split(".").reduce((o,k) => o == null ? undefined : o[k], obj); }
+async function confirmReceipt(id) {
+  const found = state.receipts.find(x => x.id === id); if (!found) return;
+  const btn = document.querySelector('[data-act="confirm"]'); if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+  try {
+  const r = mutable(found);
+  const kf = r.key_fields_confirmed || {}; const orig = r.extraction?.result?.key_fields || {}; const corr = [];
+  document.querySelectorAll("[data-kf]").forEach(inp => {
+    const path = inp.dataset.kf, isText = inp.classList.contains("text");
+    const raw = inp.value.trim(); const val = raw === "" ? null : isText ? raw : parseNum(raw);
+    const before = getDeep(orig, path);
+    const cur = getDeep(kf, path);
+    if (String(val ?? "") !== String(cur ?? "")) { try { setDeep(kf, path, val); } catch {} }
+    if (String(val ?? "") !== String(before ?? "")) corr.push({ field: path, from: before ?? null, to: val, at: new Date().toISOString(), by: svc.uid || null });
+  });
+  r.key_fields_confirmed = kf; r.corrections = corr;
+  const type = r.document_type || r.doc_type_selected;
+  if (type && type !== "AUTO") r.checks = checksFor(type, kf);
+  if (!r.pos && kf.pos_terminal) { const col = SITES[r.site].columns.find(x => posNo(x) === posNo(kf.pos_terminal)); if (col) r.pos = col; }
+  r.status = "CONFIRMED"; r.confirmed_at = new Date().toISOString(); r.confirmed_by = svc.uid || null;
+  await Store.put("receipts", r);
+  const i = state.receipts.findIndex(x => x.id === r.id); if (i >= 0) state.receipts[i] = r;
+  toast(`Confirmed · ${typeLabel(type)}${r.pos ? " " + r.pos : ""}`);
+  resetCapture(); state.detailId = null; state.tab = "today"; closeSheet();
+  render(); $("#view").scrollTop = 0;
+  } catch (e) {
+    console.error("confirm failed", e);
+    toast(`Could not save the figures (${e?.code || e?.message || "error"}). Try again.`);
+    if (btn) { btn.disabled = false; btn.innerHTML = `${ICON.check} Confirm figures`; }
+  }
+}
+
+/* ───────────── EOS report (Step 2): staff type the figures ───────────── */
+function blankEos() {
+  const s = site(), p = {}, lit = {}, d = {};
+  s.payments.forEach(x => { p[x] = {}; s.columns.forEach(c => p[x][c] = null); });
+  s.grades.forEach(g => lit[g] = null);
+  s.columns.forEach(c => d[c] = null);
+  return { id:null, kind:"eos_report", site:s.code, business_date:state.date, status:"DRAFT", revision:1, operator:"", notes:"",
+    sales:{ total:null, fuel:null, shop:null, litres:null }, litres:lit, pay:p, drive_off:d, reasons:{}, checks_run:0, first_check:null, computed:{} };
+}
+function upgradeEos(e) { // reports saved by v0.1 have a different shape
+  const s = SITES[e.site] || site();
+  e.reasons = e.reasons || {}; e.drive_off = e.drive_off || {}; e.sales = e.sales || {}; e.pay = e.pay || {};
+  if (!e.litres) { e.litres = {}; s.grades.forEach(g => e.litres[g] = e.grades?.[g]?.pos_litres ?? null); }
+  s.payments.forEach(p => { e.pay[p] = e.pay[p] || {}; s.columns.forEach(c => { if (!(c in e.pay[p])) e.pay[p][c] = null; }); });
+  return e;
+}
+function ensureEos() {
+  const key = state.site + "|" + state.date;
+  if (state.eos && state.eosKey === key) return state.eos;
+  const ex = dayReport();
+  let e = ex ? JSON.parse(JSON.stringify(ex)) : null;
+  if (!e) { try { const d = JSON.parse(localStorage.getItem("shiftclose2.draft." + key) || "null"); if (d) e = d; } catch {} }
+  state.eos = upgradeEos(e || blankEos()); state.eosKey = key; state.eosDirty = false;
+  state.eosStage = state.eos.status === "DRAFT" ? "form" : "check";
+  return state.eos;
+}
+function fld(path, v, opts = {}) {
+  const locked = state.eos.status !== "DRAFT";
+  if (isNum(v)) v = v.toFixed(2);
+  return `<input class="field ${opts.text ? "text" : ""}" data-eos="${esc(path)}" value="${esc(v ?? "")}" ${opts.text ? "" : 'inputmode="decimal"'} placeholder="${esc(opts.ph ?? "—")}" ${locked ? "disabled" : ""} aria-label="${esc(opts.label || path)}">`;
+}
+function viewEos() {
+  const e = ensureEos();
+  if (state.eosStage === "check") return viewCheck();
+  const s = site(), locked = e.status !== "DRAFT", cols = s.columns;
+  const isDemo = state.site === DEMO.site && state.date === DEMO.date;
+  const nRec = dayReceipts().filter(r => ["READ","CONFIRMED","MANUAL"].includes(r.status)).length;
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Step 2 · Daily Reconciliation Report</span><h2 style="font-size:24px">EOS report</h2>
+      <p class="small muted" style="margin:0">${esc(s.name)} ${esc(s.state)} · ${esc(dayName(e.business_date))} ${esc(ddmmyy(e.business_date))}. Type the figures from your paperwork, then check them against the receipts.</p></div>
+    ${e.id ? `<div class="row between small"><span class="mono">${esc(e.id)} · rev ${e.revision || 1}</span>${reportPill(e)}</div>` : ""}
+    ${!locked && !nRec ? `<div class="banner warn">${ICON.warn}<div class="grow">No receipts captured for this day yet, so there is nothing to check your figures against.<div style="margin-top:8px"><button class="btn sm" data-tab="capture">Capture receipts</button></div></div></div>` : ""}
+    ${!locked && isDemo ? `<div class="banner info">${ICON.sparkle}<div class="grow"><b>Demo:</b> type in the paper figures for 26/11/26, with two deliberate typing errors.<div style="margin-top:8px"><button class="btn sm" data-act="demoFill">Type demo entries</button></div></div></div>` : ""}
+    ${e.checks_run && !locked ? `<div class="banner" id="flagNote"></div>` : ""}
+    <div class="card formsec">
+      <h3>Sales</h3>
+      <div class="kf">
+        <label>Total sale $</label>${fld("sales|total", e.sales.total, { label:"Total sale" })}
+        <label>Fuel sale $</label>${fld("sales|fuel", e.sales.fuel, { label:"Fuel sale" })}
+        <label>Shop sale $</label>${fld("sales|shop", e.sales.shop, { label:"Shop sale" })}
+        <label>Total litres sold</label>${fld("sales|litres", e.sales.litres, { label:"Total litres sold" })}
+      </div>
+      <div class="ck info" id="ckFS"></div>
+    </div>
+    <div class="card formsec">
+      <div class="row between"><h3>Litres by grade</h3><span class="small muted">from the POS</span></div>
+      <div class="kf">${s.grades.map(g => `<label>${esc(g)}</label>${fld(`litres|${g}`, e.litres[g], { label:`${g} litres` })}`).join("")}</div>
+    </div>
+    <div class="card formsec">
+      <div class="row between"><h3>Payments</h3><span class="small muted">$</span></div>
+      <div class="paygrid" style="--cols:${cols.length}">
+        <span class="hd">Type</span>${cols.map(c => `<span class="hd">${esc(c)}</span>`).join("")}<span class="hd">Total</span>
+        ${s.payments.map(p => `<span class="lb">${esc(p)}${p === "Paid In" ? "<small>subtracted</small>" : p === "Paid Out" ? "<small>cash from till</small>" : ""}</span>${cols.map(c => fld(`pay|${p}|${c}`, e.pay[p]?.[c], { label:`${p} ${c}` })).join("")}<span class="tot" id="rt-${esc(p)}">—</span>`).join("")}
+        <span class="lb sum">TOTAL</span>${cols.map(c => `<span class="tot sum" id="ct-${esc(c)}">—</span>`).join("")}<span class="tot sum" id="gt">—</span>
+        <span class="lb">Drive off</span>${cols.map(c => fld(`drive|${c}`, e.drive_off?.[c], { label:`Drive off ${c}` })).join("")}<span class="tot" id="dt">—</span>
+      </div>
+      <div class="varbox none" id="varbox"><div><div class="eyebrow" style="color:inherit">Variance</div><div class="small" id="varnote">Enter total sale and payments</div></div><div class="bigfig" id="varfig">—</div></div>
+      <p class="small muted" style="margin:0">TOTAL = all payment rows + paid out + safe drop − paid in. Variance = TOTAL − total sale. Proposed tolerance ±${fmtMoney(TOLERANCE)}.</p>
+    </div>
+    <div class="card formsec">
+      <h3>Notes</h3>
+      <textarea class="field text" data-eos="notes" rows="3" placeholder="Anything the business owner should know" ${locked ? "disabled" : ""} style="min-height:80px">${esc(e.notes || "")}</textarea>
+    </div>
+    ${!locked ? `<div class="stickybar"><button class="btn" data-act="saveDraft">Save draft</button><button class="btn primary" data-act="runCheck">${ICON.check} Check figures</button></div>`
+      : `<div class="stickybar"><button class="btn primary" data-act="toCheck">Back to results</button></div>`}`;
+}
+function eosGet(path) { const e = state.eos, [a,b,c] = path.split("|");
+  if (a === "operator" || a === "notes") return e[a];
+  if (a === "drive") return e.drive_off[b];
+  if (a === "sales") return e.sales[b];
+  if (a === "litres") return e.litres[b];
+  if (a === "pay") return e.pay[b][c]; }
+function eosSet(path, v) { const e = state.eos, [a,b,c] = path.split("|");
+  if (a === "operator" || a === "notes") e[a] = v;
+  else if (a === "drive") e.drive_off[b] = v;
+  else if (a === "sales") e.sales[b] = v;
+  else if (a === "litres") e.litres[b] = v;
+  else if (a === "pay") e.pay[b][c] = v; }
+function computeEos(e) {
+  const s = SITES[e.site], sum = arr => { const v = arr.filter(isNum); return v.length ? round2(v.reduce((a,b) => a+b, 0)) : null; };
+  const out = { rowTotals:{}, colTotals:{}, grand:null, variance:null, driveTotal:null, blanks:[], blankPay:0 };
+  s.payments.forEach(p => out.rowTotals[p] = sum(s.columns.map(c => e.pay[p]?.[c])));
+  s.columns.forEach(c => { out.colTotals[c] = sum(s.payments.map(p => isNum(e.pay[p]?.[c]) ? (p === "Paid In" ? -e.pay[p][c] : e.pay[p][c]) : null)); });
+  out.grand = sum(s.columns.map(c => out.colTotals[c]));
+  out.driveTotal = sum(s.columns.map(c => e.drive_off?.[c]));
+  if (isNum(out.grand) && isNum(e.sales.total)) out.variance = round2(out.grand - e.sales.total);
+  ["total","fuel","shop","litres"].forEach(k => { if (!isNum(e.sales[k])) out.blanks.push(k === "litres" ? "Total litres" : `${k[0].toUpperCase() + k.slice(1)} sale`); });
+  s.payments.forEach(p => s.columns.forEach(c => { if (!isNum(e.pay[p]?.[c])) { out.blanks.push(`${p} · ${c}`); out.blankPay++; } }));
+  return out;
+}
+function recalcEos() {
+  const e = state.eos; if (!e) return; const s = SITES[e.site], r = computeEos(e);
+  const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
+  s.payments.forEach(p => set("rt-" + p, isNum(r.rowTotals[p]) ? fmtNum(r.rowTotals[p]) : "—"));
+  s.columns.forEach(c => set("ct-" + c, isNum(r.colTotals[c]) ? fmtNum(r.colTotals[c]) : "—"));
+  set("gt", isNum(r.grand) ? fmtNum(r.grand) : "—"); set("dt", isNum(r.driveTotal) ? fmtNum(r.driveTotal) : "—");
+  const vb = $("#varbox");
+  if (vb) {
+    const v = r.variance;
+    vb.className = "varbox " + (!isNum(v) ? "none" : Math.abs(v) <= TOLERANCE ? "ok" : Math.abs(v) <= TOLERANCE * 4 ? "warn" : "bad");
+    set("varfig", isNum(v) ? signed(v) : "—");
+    set("varnote", !isNum(v) ? "Enter total sale and payments" : v === 0 ? "Balanced" : `${v > 0 ? "Over" : "Short"} · ${Math.abs(v) <= TOLERANCE ? "within" : "outside"} ±${fmtMoney(TOLERANCE)}`);
+  }
+  const ck = $("#ckFS");
+  if (ck) { const f = e.sales.fuel, sh = e.sales.shop, t = e.sales.total;
+    if ([f,sh,t].every(isNum)) { const ok = Math.abs(round2(f + sh) - t) < 0.015; ck.className = "ck " + (ok ? "ok" : "bad");
+      ck.innerHTML = `<span class="i">${ok ? ICON.check : ICON.x}</span><div><div>Fuel + shop ${ok ? "equals" : "does not equal"} total sale</div><div class="d">${fmtMoney(f)} + ${fmtMoney(sh)} = ${fmtMoney(round2(f+sh))}</div></div>`; }
+    else { ck.className = "ck info"; ck.innerHTML = `<span class="i">${ICON.dash}</span><div class="muted">Fuel + shop will be checked against total sale</div>`; } }
+  e.computed = { row_totals:r.rowTotals, col_totals:r.colTotals, total:r.grand, variance:r.variance, drive_off_total:r.driveTotal, blanks:r.blanks.length };
+  if (e.checks_run && e.status === "DRAFT") refreshFlags();
+  return r;
+}
+function refreshFlags() {
+  const e = state.eos; if (!e) return;
+  const c = compareEos(e), paths = new Set(c.entryDiffs.filter(d => d.path).map(d => d.path));
+  document.querySelectorAll("#view [data-eos]").forEach(i => i.classList.toggle("flag", paths.has(i.dataset.eos)));
+  const n = $("#flagNote"); if (!n) return;
+  const k = c.entryDiffs.length;
+  n.className = "banner " + (k ? "warn" : "ok");
+  n.innerHTML = k ? `${ICON.warn}<div class="grow"><b>${k} entr${k === 1 ? "y differs" : "ies differ"} from the receipts</b>, marked in red. Fix ${k === 1 ? "it" : "them"} and check again.<div style="margin-top:8px"><button class="btn sm" data-act="toCheck">See the differences</button></div></div>`
+    : `${ICON.check}<div class="grow">Your entries now match the receipts. Run the check again to continue.</div>`;
+}
+
+/* ───────────── Comparison: staff entries vs receipts (rules, not AI) ───────────── */
+function usableReceipts(siteCode, date) { return state.receipts.filter(r => r.site === siteCode && r.business_date === date && ["READ","CONFIRMED","MANUAL"].includes(r.status)); }
+function colOf(r, s) { const n = posNo(rPos(r) || kfOf(r).pos_terminal); return s.columns.find(c => posNo(c) === n) || null; }
+const preferred = (a, b) => ((b.status === "CONFIRMED") - (a.status === "CONFIRMED")) || (b.captured_at || "").localeCompare(a.captured_at || "");
+function normDt(v) {
+  if (!v) return null; const t = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(t)) return t.replace(" ", "T").slice(0, 19).padEnd(19, ":00").slice(0, 19);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t + "T12:00:00";
+  const d = new Date(t); if (isNaN(d)) return null;
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+const fmtDt = iso => iso ? `${ddmmyy(iso.slice(0,10))} ${iso.slice(11,16)}` : "—";
+const fmtVal = (v, unit) => !isNum(v) ? "—" : unit === "L" ? `${fmtNum(v)} L` : fmtMoney(v);
+const fmtDiff = (v, unit) => !isNum(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + (unit === "L" ? `${fmtNum(Math.abs(v))} L` : "$" + fmtNum(Math.abs(v)));
+function compareEos(e) {
+  const s = SITES[e.site], rs = usableReceipts(e.site, e.business_date), items = [];
+  const near = (a, b) => Math.abs(a - b) <= MATCH_TOL;
+  const add = o => items.push(o);
+  const cmp = o => {
+    const en = o.entered, ex = o.expected;
+    if (!isNum(ex)) { if (isNum(en) && en !== 0) add({ ...o, group:"entry", status:"diff", expected:null, diff:null, note:`You entered a figure, but ${o.srcLabel || "the receipt"} shows none.` }); return; }
+    if (!isNum(en)) { add({ ...o, group:"entry", status:"diff", diff:null, note:"Not entered. A blank is not the same as $0." }); return; }
+    add({ ...o, group:"entry", status: near(en, ex) ? "match" : "diff", diff: round2(en - ex) });
+  };
+  // End of Shift tapes, one per POS
+  const tapes = {};
+  s.columns.forEach(c => {
+    const list = rs.filter(r => rType(r) === "EOS_SHIFT_REPORT" && colOf(r, s) === c).sort(preferred);
+    tapes[c] = list[0] || null;
+    if (list.length > 1) add({ id:`dup|${c}`, group:"info", status:"info", label:`${list.length} EFTPOS Receipts captured for ${c}`, note:`Compared with ${list[0].id}.`, src:list.map(r => r.id) });
+  });
+  const tapeList = s.columns.map(c => tapes[c]).filter(Boolean);
+  const colHasEntries = c => s.payments.some(p => isNum(e.pay[p]?.[c]) && e.pay[p][c] !== 0);
+  if (!tapeList.length) add({ id:"notapes", group:"shift", status:"issue", label:"No EFTPOS Receipts captured", note:"Nothing to check the entries against. Capture the EFTPOS Receipts for each POS." });
+  s.columns.forEach(c => {
+    const t = tapes[c];
+    if (!t) { if (tapeList.length && colHasEntries(c)) add({ id:`tape|${c}`, group:"shift", status:"issue", label:`No EFTPOS Receipts for ${c}`, note:`${c} has payment entries but no EFTPOS Receipts were captured, so they could not be checked.` }); return; }
+    const k = kfOf(t);
+    s.payments.forEach(p => {
+      const key = PAY_KEY[p], en = e.pay[p]?.[c];
+      if (!key) { if (isNum(en) && en !== 0) add({ id:`pay|${p}|${c}`, group:"info", status:"info", label:`${p} · ${c}: ${fmtMoney(en)}`, note:"No receipt figure to compare with." }); return; }
+      let ex = parseNum(k[key]); if (isNum(ex) && p === "Paid Out") ex = Math.abs(ex);
+      cmp({ id:`pay|${p}|${c}`, path:`pay|${p}|${c}`, label:`${p} · ${c}`, entered:en, expected:ex, src:[t.id], srcLabel:`${c} receipts` });
+    });
+  });
+  // Sales and litres, added across the tapes (only when no POS with entries is missing its tape)
+  const missingCols = s.columns.filter(c => !tapes[c] && colHasEntries(c));
+  if (tapeList.length && !missingCols.length) {
+    const sumK = key => { const v = tapeList.map(t => parseNum(kfOf(t)[key])).filter(isNum); return v.length ? round2(v.reduce((a,b) => a+b, 0)) : null; };
+    const src = tapeList.map(t => t.id), sl = tapeList.length > 1 ? "POS receipts" : "POS receipt";
+    [["total","nett_sales","Total sale"],["fuel","fuel_sales","Fuel sale"],["shop","shop_sales","Shop sale"],["litres","fuel_litres_total","Total litres"]].forEach(([f, key, label]) =>
+      cmp({ id:`sales|${f}`, path:`sales|${f}`, label, entered:e.sales[f], expected:sumK(key), src, srcLabel:sl, unit: f === "litres" ? "L" : "$" }));
+    s.grades.forEach(g => {
+      const v = []; tapeList.forEach(t => (kfOf(t).fuel_grades || []).forEach(x => { if (gradeKey(x.grade) === gradeKey(g)) { const n = parseNum(x.litres); if (isNum(n)) v.push(n); } }));
+      cmp({ id:`litres|${g}`, path:`litres|${g}`, label:`${g} litres`, entered:e.litres[g], expected: v.length ? round2(v.reduce((a,b) => a+b, 0)) : null, src, srcLabel:sl, unit:"L" });
+    });
+  }
+  // The staff member's own figures must add up
+  const { total, fuel, shop } = e.sales;
+  if ([total, fuel, shop].every(isNum) && !near(round2(fuel + shop), total))
+    add({ id:"fs", path:"sales|shop", group:"entry", status:"diff", label:"Fuel + shop does not equal total sale", entered:round2(fuel + shop), expected:total, diff:round2(fuel + shop - total), enteredLabel:"Fuel + shop", expectedLabel:"Your total sale", note:"Your own figures don't add up." });
+  // Paid outs: cash taken from the till must be backed by a receipt
+  const poRec = rs.filter(r => rType(r) === "PAID_OUT");
+  const poRecTotal = round2(poRec.reduce((a, r) => a + (Math.abs(parseNum(kfOf(r).amount)) || 0), 0));
+  const tapePO = tapeList.length ? round2(tapeList.reduce((a, t) => a + Math.abs(parseNum(kfOf(t).paid_out) || 0), 0)) : null;
+  const enVals = s.columns.map(c => e.pay["Paid Out"]?.[c]).filter(isNum), enteredPO = enVals.length ? round2(enVals.reduce((a,b) => a+b, 0)) : null;
+  const poBase = isNum(tapePO) ? tapePO : enteredPO;
+  if (isNum(poBase) && (poBase > 0 || poRec.length)) {
+    const gap = round2(poBase - poRecTotal);
+    const base = { id:"po", group:"shift", entered:poRecTotal, expected:poBase, diff:round2(poRecTotal - poBase), enteredLabel:"Receipts", expectedLabel: isNum(tapePO) ? "Paid out on POS" : "Paid out entered", src: [...poRec.map(r => r.id), ...(isNum(tapePO) ? tapeList.map(t => t.id) : [])] };
+    if (near(gap, 0)) add({ ...base, status:"match", label:"Paid outs backed by receipts" });
+    else add({ ...base, status:"issue", label: gap > 0 ? "Paid outs without a receipt" : "Paid-out receipts exceed the POS paid outs",
+      note: gap > 0 ? `${fmtMoney(gap)} of cash paid out of the till has no receipt. ${poRec.length} paid-out receipt${poRec.length === 1 ? "" : "s"} captured.` : `Receipts total ${fmtMoney(poRecTotal)}, but the POS shows ${fmtMoney(poBase)} paid out.` });
+  }
+  const per = tapeList.map(kfOf).filter(k => normDt(k.period_from) && normDt(k.period_to));
+  const from = per.length ? per.map(k => normDt(k.period_from)).sort()[0] : e.business_date + "T00:00:00";
+  const to = per.length ? per.map(k => normDt(k.period_to)).sort().slice(-1)[0] : e.business_date + "T23:59:59";
+  poRec.forEach(r => {
+    const k = kfOf(r), dt = normDt(k.receipt_datetime), amt = Math.abs(parseNum(k.amount));
+    if (dt && (dt < from || dt > to)) add({ id:`podate|${r.id}`, group:"shift", status:"issue", label:"Paid-out receipt dated outside this shift", note:`${fmtMoney(amt)}${k.description ? ` (${k.description})` : ""} is dated ${fmtDt(dt)}. The shift ran ${fmtDt(from)} to ${fmtDt(to)}.`, src:[r.id] });
+    if (!k.description) add({ id:`podesc|${r.id}`, group:"shift", status:"issue", label:"Paid out with no description", note:`Nothing says what the ${fmtMoney(amt)} was for.`, src:[r.id] });
+  });
+  // Till variance (from the entered figures)
+  const t = computeEos(e);
+  if (isNum(t.variance)) {
+    const tv = tapeList.map(x => { const cv = parseNum(kfOf(x).cash_variance); return isNum(cv) && cv !== 0 ? `${colOf(x, s)} receipt: cash ${cv > 0 ? "over" : "short"} ${fmtMoney(Math.abs(cv))}` : null; }).filter(Boolean);
+    const ok = Math.abs(t.variance) <= TOLERANCE;
+    add({ id:"variance", group:"shift", status: ok ? "match" : "issue", label: ok ? "Till variance within tolerance" : `Till ${t.variance > 0 ? "over" : "short"} by ${fmtMoney(Math.abs(t.variance))}`,
+      entered:t.grand, expected:e.sales.total, diff:t.variance, enteredLabel:"Payments TOTAL", expectedLabel:"Total sale",
+      note:`Outside the ±${fmtMoney(TOLERANCE)} tolerance (proposed).${tv.length ? " " + tv.join(" · ") + "." : ""}`, src:tapeList.map(x => x.id) });
+  }
+  const entryDiffs = items.filter(i => i.group === "entry" && i.status === "diff");
+  const shiftIssues = items.filter(i => i.group === "shift" && i.status === "issue");
+  const matches = items.filter(i => i.status === "match");
+  return { items, entryDiffs, shiftIssues, matches, info: items.filter(i => i.status === "info"), compared: matches.length + entryDiffs.length };
+}
+
+/* ───────────── Level 1: results for the staff member ───────────── */
+function flagCard(d, kind, locked, reason) {
+  const unit = d.unit || "$";
+  const hasCmp = isNum(d.entered) || isNum(d.expected);
+  const src = (d.src || []).slice(0, 3);
+  return `<div class="flagcard ${kind}">
+    <b>${esc(d.label)}</b>
+    ${hasCmp ? `<div class="cmp"><div><div class="k">${esc(d.enteredLabel || "Entered")}</div><div class="v">${esc(fmtVal(d.entered, unit))}</div></div><div><div class="k">${esc(d.expectedLabel || d.srcLabel || "Receipt")}</div><div class="v">${esc(fmtVal(d.expected, unit))}</div></div><div><div class="k">Difference</div><div class="v" style="color:${kind === "shift" ? "var(--warn)" : "var(--bad)"}">${esc(fmtDiff(d.diff, unit))}</div></div></div>` : ""}
+    ${d.note ? `<div class="small muted">${esc(d.note)}</div>` : ""}
+    ${(!locked && d.path) || src.length ? `<div class="btnrow">${!locked && d.path ? `<button class="btn sm" data-act="goField" data-path="${esc(d.path)}">Fix entry</button>` : ""}${src.map(id => `<button class="btn sm ghost" data-act="openRec" data-id="${esc(id)}">${src.length > 1 ? esc(receiptShort(id)) : "View receipt"}</button>`).join("")}</div>` : ""}
+    ${locked ? (reason ? `<div class="small"><b>Staff note:</b> ${esc(reason)}</div>` : `<div class="small muted">No note from staff.</div>`)
+      : `<textarea class="field text" data-reason="${esc(d.id)}" rows="2" placeholder="${kind === "entry" ? "Keeping this figure? Say why" : "Explain for the business owner"}">${esc(reason || "")}</textarea>`}
+  </div>`;
+}
+function receiptShort(id) { const r = state.receipts.find(x => x.id === id); return r ? `${rType(r) === "EOS_SHIFT_REPORT" ? (r.pos || "EFTPOS Receipts") : rType(r) === "PAID_OUT" ? "Paid-out slip" : rType(r) === "EFTPOS_SETTLEMENT" ? "NAB slip" : "Receipt"}` : id.slice(-5); }
+function viewCheck() {
+  const e = state.eos, s = site(), locked = e.status !== "DRAFT";
+  if (locked) return viewSubmitted(e);
+  const c = compareEos(e), open = c.entryDiffs.length + c.shiftIssues.length;
+  const v = computeEos(e).variance;
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Step 2 · Check against receipts</span><h2 style="font-size:24px">${open ? `${open} item${open > 1 ? "s" : ""} to look at` : "Everything matches"}</h2>
+      <p class="small muted" style="margin:0">${c.compared} figures compared with the receipts for ${esc(s.name)}, ${esc(ddmmyy(e.business_date))}.</p></div>
+    <div class="tiles">
+      <div class="tile"><div class="eyebrow">Match</div><div class="v" style="color:var(--ok)">${c.matches.filter(m => m.group === "entry").length}</div></div>
+      <div class="tile"><div class="eyebrow">Entries differ</div><div class="v" style="color:${c.entryDiffs.length ? "var(--bad)" : "inherit"}">${c.entryDiffs.length}</div></div>
+      <div class="tile"><div class="eyebrow">Shift discrepancies</div><div class="v" style="color:${c.shiftIssues.length ? "var(--warn)" : "inherit"}">${c.shiftIssues.length}</div></div>
+      <div class="tile"><div class="eyebrow">Till variance</div><div class="v">${esc(signed(v))}</div></div>
+    </div>
+    ${c.entryDiffs.length ? `<div class="stack"><h3>Your entries differ from the receipts</h3><p class="small muted" style="margin:0">Usually a typing error. Check the paperwork, fix the figure and check again. If your figure is right, say why.</p>${c.entryDiffs.map(d => flagCard(d, "entry", false, e.reasons[d.id])).join("")}</div>` : ""}
+    ${c.shiftIssues.length ? `<div class="stack"><h3>Shift discrepancies</h3><p class="small muted" style="margin:0">These come from the receipts themselves, so retyping won't clear them. They go to the business owner with your note.</p>${c.shiftIssues.map(d => flagCard(d, "shift", false, e.reasons[d.id])).join("")}</div>` : ""}
+    ${!open ? `<div class="banner ok">${ICON.check}<div>Every entry matches the receipts and the till is within tolerance.</div></div>` : ""}
+    ${c.info.length ? `<div class="card"><h3>For information</h3><div class="stack">${c.info.map(i => `<div class="ck info"><span class="i">${ICON.dash}</span><div><div>${esc(i.label)}</div><div class="d" style="font-family:var(--f-body)">${esc(i.note || "")}</div></div></div>`).join("")}</div></div>` : ""}
+    ${c.matches.length ? `<div class="card"><details><summary class="row between"><b>${c.matches.length} checks passed</b><span class="small" style="color:var(--accent);font-weight:600">Show</span></summary><div class="stack" style="margin-top:8px;gap:4px">${c.matches.map(m => `<div class="row between small"><span>${esc(m.label)}</span><span class="mono">${esc(fmtVal(m.entered, m.unit))}</span></div>`).join("")}</div></details></div>` : ""}
+    <div class="stickybar"><button class="btn" data-act="toForm">Back to form</button><button class="btn primary" data-act="submitEos">${open ? "Submit with flags" : "Submit"}</button></div>`;
+}
+function viewSubmitted(e) {
+  const s = SITES[e.site], d = e.discrepancies || [];
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Step 2 · Submitted</span><h2 style="font-size:24px">EOS report submitted</h2>
+      <p class="small muted" style="margin:0">${esc(s.name)} · ${esc(ddmmyy(e.business_date))} · ${esc(fmtStamp(e.submitted_at, s.tz))}</p></div>
+    <div class="card" style="gap:6px"><div class="row between"><span class="mono" style="font-weight:600">${esc(e.id)}</span>${reportPill(e)}</div>
+      <div class="small muted">Revision ${e.revision || 1} · till variance ${esc(signed(e.computed?.variance))}</div></div>
+    ${d.length ? `<div class="banner warn">${ICON.warn}<div>${d.length} item${d.length > 1 ? "s were" : " was"} flagged to the business owner.</div></div>${d.map(x => flagCard(x, x.group, true, x.reason)).join("")}`
+      : e.discrepancies ? `<div class="banner ok">${ICON.check}<div>No flags: the entries matched the receipts.</div></div>` : ""}
+    ${e.owner_review ? `<div class="banner ok">${ICON.check}<div><b>Reviewed by the owner</b> on ${esc(fmtStamp(e.owner_review.at, s.tz))}${e.owner_review.note ? `: ${esc(e.owner_review.note)}` : ""}</div></div>` : ""}
+    <div class="stickybar"><button class="btn" data-act="toForm">View entries</button><button class="btn" data-act="amend">Amend</button></div>`;
+}
+function runCheck() {
+  const e = state.eos; recalcEos();
+  const c = compareEos(e), at = new Date().toISOString(), entry = { at, entry_diffs:c.entryDiffs.length, shift_issues:c.shiftIssues.length };
+  e.checks_run = (e.checks_run || 0) + 1;
+  if (!e.first_check) e.first_check = entry;
+  e.check_log = [...(e.check_log || []), entry].slice(-20);
+  state.eosDirty = true; saveDraftLocal();
+  state.eosStage = "check"; render(); $("#view").scrollTop = 0;
+}
+function goField(path) {
+  state.eosStage = "form"; render();
+  const inp = [...document.querySelectorAll("#view [data-eos]")].find(i => i.dataset.eos === path);
+  if (inp) { inp.scrollIntoView({ block:"center" }); setTimeout(() => { inp.focus(); inp.select?.(); }, 250); }
+}
+function demoFill() {
+  const e = state.eos, s = site();
+  s.columns.forEach(c => s.payments.forEach(p => { const v = DEMO_ENTRIES.pay[c]?.[p]; if (v !== undefined) e.pay[p][c] = v; }));
+  Object.assign(e.sales, DEMO_ENTRIES.sales);
+  s.grades.forEach(g => { if (DEMO_ENTRIES.litres[g] !== undefined) e.litres[g] = DEMO_ENTRIES.litres[g]; });
+  state.eosDirty = true; saveDraftLocal(); render();
+  toast("Demo entries typed in, including two typing errors");
+}
+function saveDraftLocal() { try { localStorage.setItem("shiftclose2.draft." + state.eosKey, JSON.stringify(state.eos)); } catch {} }
+async function saveEos(status) {
+  const e = state.eos, s = site(), now = new Date().toISOString();
+  if (state.eosStage === "form") recalcEos(); else { const r = computeEos(e); e.computed = { ...(e.computed || {}), total:r.grand, variance:r.variance }; }
+  if (!e.id) { e.id = newId("EOS", s.code, e.business_date); e.created_at = now; e.created_by = svc.uid || null; }
+  e.updated_at = now; e.status = status;
+  if (status !== "DRAFT") { e.submitted_at = now; e.submitted_by = svc.uid || null; }
+  try { await Store.put("eos_reports", JSON.parse(JSON.stringify(e))); state.eosDirty = false; try { localStorage.removeItem("shiftclose2.draft." + state.eosKey); } catch {}
+    toast(status === "DRAFT" ? `Draft saved · ${e.id}` : status === "FLAGGED" ? `Submitted · ${e.discrepancies.length} flagged to the owner` : `Submitted · ${e.id}`); }
+  catch (err) { toast(`Could not save (${err?.code || "error"}). Your entries are kept on this device.`); if (status !== "DRAFT") e.status = "DRAFT"; saveDraftLocal(); }
+  closeSheet(); if (status !== "DRAFT") state.eosStage = "check"; render(); if (status !== "DRAFT") $("#view").scrollTop = 0;
+}
+function openSubmit() {
+  const e = state.eos, c = compareEos(e), open = [...c.entryDiffs, ...c.shiftIssues], r = computeEos(e);
+  const noNote = open.filter(d => !(e.reasons[d.id] || "").trim()).length;
+  openSheet(`<h2>Submit EOS report</h2>
+    ${open.length ? `<div class="banner warn">${ICON.warn}<div><b>${open.length} item${open.length > 1 ? "s" : ""} will be flagged to the business owner</b>${c.entryDiffs.length ? `, including ${c.entryDiffs.length} entr${c.entryDiffs.length === 1 ? "y" : "ies"} that still differ from the receipts` : ""}.${noNote ? `<div class="small" style="margin-top:4px">${noNote} ha${noNote === 1 ? "s" : "ve"} no note from you.</div>` : ""}</div></div>`
+      : `<div class="banner ok">${ICON.check}<div>No flags. Your entries match the receipts.</div></div>`}
+    ${r.blankPay ? `<div class="banner info">${ICON.info}<div><b>${r.blankPay} payment cell${r.blankPay > 1 ? "s are" : " is"} blank.</b> Blank means "not provided", not $0.<div style="margin-top:8px"><button class="btn sm" data-act="zeroBlanks">Enter 0 in the blank cells</button></div></div></div>` : ""}
+    <label class="stack small" style="gap:4px"><span class="muted">Operator name</span><input class="field text" id="subOp" value="${esc(e.operator || "")}" placeholder="Required"></label>
+    <label class="row small" style="align-items:flex-start"><input type="checkbox" id="subDecl" style="width:20px;height:20px;margin-top:1px;flex:none"><span>I entered these figures for ${esc(site().name)} on ${esc(ddmmyy(e.business_date))} from the shift paperwork.</span></label>
+    <div class="btnrow"><button class="btn" data-act="closeSheet">Keep editing</button><button class="btn primary" id="subGo" data-act="doSubmit" disabled>${open.length ? "Submit with flags" : "Submit"}</button></div>`);
+  const upd = () => { $("#subGo").disabled = !($("#subDecl").checked && $("#subOp").value.trim()); };
+  $("#subDecl").addEventListener("change", upd); $("#subOp").addEventListener("input", upd); upd();
+}
+function doSubmit() {
+  const e = state.eos; e.operator = $("#subOp").value.trim(); e.declaration = true;
+  const c = compareEos(e);
+  const snap = d => ({ id:d.id, group:d.group, label:d.label, path:d.path || null, entered:d.entered ?? null, expected:d.expected ?? null, diff:d.diff ?? null, unit:d.unit || "$",
+    note:d.note || "", src:d.src || [], enteredLabel:d.enteredLabel || null, expectedLabel:d.expectedLabel || d.srcLabel || null, reason:(e.reasons[d.id] || "").trim() });
+  e.discrepancies = [...c.entryDiffs, ...c.shiftIssues].map(snap);
+  e.compare_summary = { compared:c.compared, matched:c.matches.length, entry_diffs:c.entryDiffs.length, shift_issues:c.shiftIssues.length };
+  e.compare_info = c.info.map(i => ({ id:i.id, label:i.label, note:i.note || "" }));
+  e.linked_receipts = usableReceipts(e.site, e.business_date).map(r => r.id);
+  e.owner_review = null;
+  return saveEos(e.discrepancies.length ? "FLAGGED" : "SUBMITTED");
+}
+
+/* ───────────── Level 2: the business owner ───────────── */
+function viewOwnerList() {
+  const all = latestReports(), q = all.filter(needsReview);
+  const list = state.ownerFilter === "flagged" ? q : all;
+  const row = r => { const s = SITES[r.site] || site(), n = r.discrepancies?.length;
+    return `<button class="rec" data-act="openOwner" data-id="${esc(r.id)}"><span class="th" style="color:${n && !r.owner_review ? "var(--bad)" : "var(--ok)"}">${n && !r.owner_review ? ICON.warn : ICON.check}</span>
+      <span class="grow stack" style="gap:2px"><b>${esc(s.name)} ${esc(s.state)} · ${esc(shortDay(r.business_date))} ${esc(ddmmyy(r.business_date))}</b>
+      <span class="small">${r.discrepancies ? (n ? `${n} flag${n > 1 ? "s" : ""}` : "No flags") : "Not compared (v0.1)"} · variance ${esc(signed(r.computed?.variance))}</span>
+      <span class="small muted">Submitted ${esc(fmtStamp(r.submitted_at, s.tz))}</span></span>${reportPill(r)}</button>`; };
+  return `
+    <div class="stack" style="gap:4px"><span class="eyebrow">Business owner</span><h2 style="font-size:24px">${q.length ? `${q.length} report${q.length > 1 ? "s" : ""} to review` : "Nothing to review"}</h2>
+      <p class="small muted" style="margin:0">EOS reports submitted with entries that differ from the receipts, or with problems in the receipts themselves.</p></div>
+    <div class="seg" role="group" aria-label="Filter"><button data-act="ownerFilter" data-v="flagged" aria-pressed="${state.ownerFilter === "flagged"}">To review · ${q.length}</button><button data-act="ownerFilter" data-v="all" aria-pressed="${state.ownerFilter === "all"}">All submitted · ${all.length}</button></div>
+    ${list.length ? `<div class="stack">${list.map(row).join("")}</div>`
+      : `<div class="empty">${ICON.check}<div><b>${state.ownerFilter === "flagged" ? "No flagged reports" : "No reports submitted yet"}</b></div><div class="small">${state.ownerFilter === "flagged" ? "Reports that staff submit with discrepancies appear here." : "Switch to Staff to capture receipts and submit a report."}</div></div>`}
+    <p class="small muted" style="margin:0 2px">${Store.mode === "shared" ? "Reports come from the shared database." : "Saved in this browser only. Reports from other phones or computers do not appear here."}</p>`;
+}
+function viewOwnerReport() {
+  const r = state.reports.find(x => x.id === state.ownerId);
+  if (!r) { state.ownerId = null; return viewOwnerList(); }
+  const s = SITES[r.site] || site(), d = r.discrepancies || [], entry = d.filter(x => x.group === "entry"), shift = d.filter(x => x.group === "shift");
+  const fc = r.first_check, fixed = fc ? Math.max(0, fc.entry_diffs - entry.length) : null;
+  const e = upgradeEos(JSON.parse(JSON.stringify(r)));
+  const payRows = s.payments.filter(p => s.columns.some(c => isNum(e.pay[p]?.[c])));
+  return `
+    <button class="btn sm ghost" style="align-self:flex-start;padding-left:0" data-act="ownerBack">‹ All reports</button>
+    <div class="stack" style="gap:4px"><span class="eyebrow">EOS report · ${esc(r.id)} · rev ${r.revision || 1}</span><h2 style="font-size:23px">${esc(s.name)} ${esc(s.state)} · ${esc(dayName(r.business_date))} ${esc(ddmmyy(r.business_date))}</h2>
+      <p class="small muted" style="margin:0">Submitted ${esc(fmtStamp(r.submitted_at, s.tz))}${r.operator ? ` by ${esc(r.operator)}` : ""}</p></div>
+    <div class="tiles">
+      <div class="tile"><div class="eyebrow">Total sale</div><div class="v">${esc(fmtMoney(r.sales?.total))}</div></div>
+      <div class="tile"><div class="eyebrow">Payments TOTAL</div><div class="v">${esc(fmtMoney(r.computed?.total))}</div></div>
+      <div class="tile"><div class="eyebrow">Till variance</div><div class="v" style="color:${isNum(r.computed?.variance) && Math.abs(r.computed.variance) > TOLERANCE ? "var(--warn)" : "inherit"}">${esc(signed(r.computed?.variance))}</div></div>
+      <div class="tile"><div class="eyebrow">Flags</div><div class="v" style="color:${d.length ? "var(--bad)" : "var(--ok)"}">${d.length}</div></div>
+    </div>
+    ${fc ? `<div class="banner info">${ICON.info}<div>At the first check, <b>${fc.entry_diffs}</b> entr${fc.entry_diffs === 1 ? "y" : "ies"} differed from the receipts${fixed ? `; staff corrected <b>${fixed}</b> before submitting` : ""}. Checks run: ${r.checks_run || 1}.</div></div>` : ""}
+    ${entry.length ? `<div class="stack"><h3>Entries that still differ from the receipts</h3>${entry.map(x => flagCard(x, "entry", true, x.reason)).join("")}</div>` : ""}
+    ${shift.length ? `<div class="stack"><h3>Shift discrepancies</h3>${shift.map(x => flagCard(x, "shift", true, x.reason)).join("")}</div>` : ""}
+    ${!d.length && r.discrepancies ? `<div class="banner ok">${ICON.check}<div>No flags. Staff entries matched the receipts and the till was within tolerance.</div></div>` : ""}
+    ${(r.compare_info || []).length ? `<div class="card"><h3>For information</h3><div class="stack">${r.compare_info.map(i => `<div class="ck info"><span class="i">${ICON.dash}</span><div><div>${esc(i.label)}</div><div class="d" style="font-family:var(--f-body)">${esc(i.note)}</div></div></div>`).join("")}</div></div>` : ""}
+    <div class="card"><details><summary class="row between"><b>Figures entered by staff</b><span class="small" style="color:var(--accent);font-weight:600">Show</span></summary>
+      <div class="minitable" style="margin-top:8px"><table><thead><tr><th>Payment</th>${s.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
+      ${payRows.map(p => `<tr><td>${esc(p)}</td>${s.columns.map(c => `<td class="mono" style="text-align:right">${esc(isNum(e.pay[p][c]) ? fmtNum(e.pay[p][c]) : "—")}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>
+      <dl class="meta" style="margin-top:8px"><dt>Fuel sale</dt><dd>${esc(fmtMoney(e.sales.fuel))}</dd><dt>Shop sale</dt><dd>${esc(fmtMoney(e.sales.shop))}</dd><dt>Litres</dt><dd>${esc(fmtVal(e.sales.litres, "L"))}</dd>${r.notes ? `<dt>Notes</dt><dd style="font-family:var(--f-body)">${esc(r.notes)}</dd>` : ""}</dl>
+    </details></div>
+    <div class="card">
+      <h3>Owner review</h3>
+      ${r.owner_review ? `<div class="ck ok"><span class="i">${ICON.check}</span><div><div>Reviewed on ${esc(fmtStamp(r.owner_review.at, s.tz))} by <span data-uid-name="${esc(r.owner_review.by || "")}">${r.owner_review.by && r.owner_review.by === svc.uid ? "you" : "the owner"}</span></div>${r.owner_review.note ? `<div class="d" style="font-family:var(--f-body)">${esc(r.owner_review.note)}</div>` : ""}</div></div>`
+        : `<textarea class="field text ownnote" id="ownNote" rows="3" placeholder="Note on what you found or decided (optional)"></textarea>
+           <button class="btn primary" data-act="ownerReview" data-id="${esc(r.id)}">${ICON.check} Mark as reviewed</button>
+           <p class="small muted" style="margin:0">This app only informs. Any follow-up with staff, the bank or the POS happens outside the app.</p>`}
+    </div>`;
+}
+async function ownerReview(id) {
+  const r = state.reports.find(x => x.id === id); if (!r) return;
+  const doc = JSON.parse(JSON.stringify(r));
+  doc.owner_review = { by: svc.uid || null, at: new Date().toISOString(), note: ($("#ownNote")?.value || "").trim() };
+  try { await Store.put("eos_reports", doc); toast("Marked as reviewed"); } catch (e) { toast(`Could not save (${e?.code || "error"})`); }
+  render();
+}
+async function hydrateNames() {
+  for (const dd of document.querySelectorAll("#view dd[data-uid]")) { const id = dd.dataset.uid; if (id) dd.textContent = await nameFor(id); }
+  for (const sp of document.querySelectorAll("#view [data-uid-name]")) { const id = sp.dataset.uidName; if (id && id !== svc.uid) sp.textContent = await nameFor(id); }
+}
+
+/* ───────────── Sheet, toast ───────────── */
+function openSheet(html) { $("#sheetHost").innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`; }
+function closeSheet() { $("#sheetHost").innerHTML = ""; }
+let toastT; function toast(t) { const n = $("#toast"); n.textContent = t; n.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove("show"), 3200); }
+
+/* ───────────── Adding photos ───────────── */
+async function addFiles(files, source, sampleId) {
+  const c = state.capture;
+  for (const f of files) {
+    if (!f || !/^image\//.test(f.type || "image/jpeg")) continue;
+    const buf = await f.arrayBuffer();
+    const [hash, th] = await Promise.all([sha256(buf), thumbFor(f).catch(() => ({ url:"", w:null, h:null }))]);
+    c.photos.push({ blob: f, url: URL.createObjectURL(f), sha256: hash, thumb: th.url, w: th.w, h: th.h, source });
+  }
+  if (sampleId) c.sampleId = sampleId; else if (source !== "sample") c.sampleId = null;
+  render();
+}
+async function useSample(id) {
+  const sm = SAMPLES.find(x => x.id === id); if (!sm) return;
+  closeSheet(); toast("Loading sample photo…");
+  const c = state.capture; c.photos = []; c.type = sm.type; c.pos = sm.pos;
+  try {
+    const blobs = await Promise.all(sm.files.map(async f => { const b = await (await fetch(f)).blob(); return new File([b], f.split("/").pop(), { type: b.type || "image/jpeg" }); }));
+    await addFiles(blobs, "sample", sm.id);
+  } catch { toast("The sample photo could not be loaded."); }
+}
+
+/* ───────────── Events ───────────── */
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("[data-tab],[data-act]"); if (!t) return;
+  if (t.dataset.tab && !t.dataset.act) {
+    if (state.tab === "eos" && state.eosDirty) saveDraftLocal();
+    state.tab = t.dataset.tab; state.detailId = null; closeSheet();
+    if (state.tab === "capture" && state.capture.stage === "review") { const r = state.receipts.find(x => x.id === state.capture.recordId); if (r && r.status === "CONFIRMED") resetCapture(); }
+    render(); $("#view").scrollTop = 0; return;
+  }
+  const a = t.dataset.act, c = state.capture;
+  if (a === "scrim") { if (ev.target === t) closeSheet(); return; }
+  if (a === "closeSheet") return closeSheet();
+  if (a === "role") return setRole(t.dataset.v);
+  if (a === "about") return openSheet(`<span class="eyebrow">PQT · UC-01 proof of concept v0.3</span><h2>About End of Shift</h2>
+      <p class="small" style="margin:0">Staff photograph the shift receipts (EFTPOS Receipts and paid-out slips) and type the EOS report. Every typed figure is compared with the receipts. Differences go back to staff first; anything still different when they submit is flagged to the business owner.</p>
+      <div class="card" style="gap:8px"><h3>Service status</h3>${svcRows()}</div>
+      <p class="small muted" style="margin:0">Read only: nothing is written to Idealpos, NAB or Xero. Sample figures are Truganina workshop evidence and are not authenticated. The Staff / Owner switch stands in for sign-in roles.</p>
+      <div class="btnrow"><button class="btn" data-act="closeSheet">Close</button><button class="btn" data-act="demo" style="color:var(--bad)">Clear data</button></div>`);
+  if (a === "pickSite") return openSheet(`<h2>Choose a site</h2><p class="small muted" style="margin:0">Receipts and the EOS report are captured for the site you choose.</p>
+      ${Object.values(SITES).map(x => `<button class="sample" data-act="setSite" data-v="${x.code}" aria-pressed="${x.code === state.site}"><span class="th" style="width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:${x.code === state.site ? "var(--accent-soft)" : "var(--surface-2)"};color:var(--accent);flex:none">${x.code === state.site ? ICON.check : TYPE_ICON.EOS_SHIFT_REPORT}</span><span class="grow stack" style="gap:2px"><b>${esc(x.name)} ${esc(x.state)}</b><span class="small muted">${esc(x.columns.join(", "))}</span></span></button>`).join("")}
+      <button class="btn" data-act="closeSheet">Cancel</button>`);
+  if (a === "setSite") { closeSheet(); setCtx(t.dataset.v, state.date); resetCapture(); state.detailId = null; render(); toast(`${SITES[t.dataset.v].name} ${SITES[t.dataset.v].state} · ${ddmmyy(state.date)}`); return; }
+  if (a === "ctx") return openSheet(`<h2>Business date</h2>
+      <input type="hidden" id="ctxSite" value="${esc(state.site)}">
+      <label class="stack small" style="gap:4px"><span class="muted">Business date</span><input type="date" class="field text" id="ctxDate" value="${esc(state.date)}"></label>
+      <div class="btnrow"><button class="btn" data-act="demoKeep">Demo day (Truganina 26/11/26)</button><button class="btn primary" data-act="ctxGo">Apply</button></div>`);
+  if (a === "ctxGo") { const d = $("#ctxDate").value || state.date; closeSheet(); setCtx($("#ctxSite").value, d); return; }
+  if (a === "demo") {
+    const nr = state.receipts.length, np = state.reports.length;
+    return openSheet(`<h2>Clear data</h2><p class="small" style="margin:0">Starts the demo again on Truganina VIC, Thu 26/11/26, with a blank form.</p>
+      ${nr || np ? `<div class="banner warn">${ICON.warn}<div><b>Start fresh?</b> This deletes ${nr} receipt${nr === 1 ? "" : "s"} and ${np} EOS report${np === 1 ? "" : "s"} for every site, including their photos, and clears the form. It can't be undone.</div></div>` : `<div class="banner info">${ICON.info}<div>There is no saved data, so the demo starts fresh.</div></div>`}
+      <div class="stack">${nr || np ? `<button class="btn primary block" data-act="demoFresh" style="background:var(--bad);border-color:var(--bad)">Clear all data</button>` : `<button class="btn primary block" data-act="demoKeep">Go to the demo day</button>`}
+      <button class="btn ghost block" data-act="closeSheet">Cancel</button></div>`);
+  }
+  if (a === "demoKeep") { closeSheet(); setCtx(DEMO.site, DEMO.date); toast("Truganina VIC · Thu 26/11/26"); return; }
+  if (a === "demoFresh") { t.disabled = true; t.textContent = "Clearing…"; const failed = await clearAllData(); closeSheet(); state.tab = "today"; state.role = "staff"; try { localStorage.setItem("shiftclose.role", "staff"); } catch {} setCtx(DEMO.site, DEMO.date); toast(failed ? `Cleared, but ${failed} item${failed === 1 ? "" : "s"} could not be deleted` : "All data cleared · Truganina VIC · Thu 26/11/26"); return; }
+  if (a === "captureFor") { resetCapture(); c.type = t.dataset.type; state.capture.type = t.dataset.type; state.capture.pos = t.dataset.pos || ""; state.tab = "capture"; state.detailId = null; render(); $("#view").scrollTop = 0; return; }
+  if (a === "type") { c.type = t.dataset.type; const dt = DOC_TYPES[c.type]; if (!dt.needsPos && !dt.posOptional) c.pos = ""; render(); return; }
+  if (a === "samples") return openSheet(`<h2>Sample photos</h2><p class="small muted" style="margin:0">Truganina VIC workshop photos. The paid-out slip is from 25/11/26.</p>
+      ${SAMPLES.map(s => `<button class="sample" data-act="useSample" data-id="${s.id}"><img src="${esc(s.files[0])}" alt=""><span class="grow stack" style="gap:2px"><b>${esc(s.label)}</b><span class="small muted">${esc(s.sub)}</span></span></button>`).join("")}
+      <button class="btn" data-act="closeSheet">Cancel</button>`);
+  if (a === "useSample") return useSample(t.dataset.id);
+  if (a === "rmPhoto") { const p = c.photos.splice(+t.dataset.i, 1)[0]; if (p) URL.revokeObjectURL(p.url); if (!c.photos.length) c.sampleId = null; render(); return; }
+  if (a === "clearPhotos") { resetCapture(true); render(); return; }
+  if (a === "read") return startRead();
+  if (a === "dupOk") { closeSheet(); c.dupOk = true; return startRead(); }
+  if (a === "stopRead") { readCtl?.abort(); return; }
+  if (a === "retryRead") { const f = state.receipts.find(x => x.id === c.recordId); const r = f ? mutable(f) : null; if (r) { c.progress = { now:"read", done:["save"], id:r.id, savedAt: fmtStamp(r.captured_at, SITES[r.site].tz), secs:0 }; render(); runExtraction(r); } return; }
+  if (a === "toReview") { const f = state.receipts.find(x => x.id === c.recordId); const r = f ? mutable(f) : null; if (r) { r.status = "MANUAL"; r.document_type = r.document_type || c.type; r.key_fields_confirmed = r.key_fields_confirmed || {}; await Store.put("receipts", r).catch(() => {}); } c.stage = "review"; render(); return; }
+  if (a === "confirm") return confirmReceipt(t.dataset.id);
+  if (a === "captureNext") { resetCapture(); state.tab = "capture"; render(); $("#view").scrollTop = 0; return; }
+  if (a === "openRec") { closeSheet(); state.detailScroll = $("#view").scrollTop; state.detailId = t.dataset.id; render(); $("#view").scrollTop = 0; return; }
+  if (a === "closeDetail") { state.detailId = null; render(); $("#view").scrollTop = state.detailScroll || 0; return; }
+  if (a === "demoFill") return demoFill();
+  if (a === "runCheck") return runCheck();
+  if (a === "toCheck") { state.eosStage = "check"; render(); $("#view").scrollTop = 0; return; }
+  if (a === "toForm") { state.eosStage = "form"; render(); $("#view").scrollTop = 0; return; }
+  if (a === "goField") return goField(t.dataset.path);
+  if (a === "saveDraft") return saveEos("DRAFT");
+  if (a === "submitEos") return openSubmit();
+  if (a === "doSubmit") return doSubmit();
+  if (a === "backToPick") { c.stage = "pick"; c.progress = null; render(); return; }
+  if (a === "zeroBlanks") { const e = state.eos, s = site(); let n = 0; s.payments.forEach(p => s.columns.forEach(col => { if (!isNum(e.pay[p][col])) { e.pay[p][col] = 0; n++; } })); state.eosDirty = true; saveDraftLocal(); closeSheet(); render(); toast(`Entered 0 in ${n} payment cells`); return openSubmit(); }
+  if (a === "amend") { const e = state.eos; e.history = [...(e.history || []), { revision: e.revision || 1, status: e.status, submitted_at: e.submitted_at, total: e.computed?.total ?? null, variance: e.computed?.variance ?? null, flags: e.discrepancies?.length ?? null, owner_review: e.owner_review || null }];
+    e.status = "DRAFT"; e.revision = (e.revision || 1) + 1; e.submitted_at = null; e.discrepancies = null; e.owner_review = null; e.checks_run = 0; e.first_check = null; state.eosDirty = true; state.eosStage = "form"; saveDraftLocal(); render(); toast(`Amending · revision ${e.revision}`); return; }
+  if (a === "openOwner") { state.ownerId = t.dataset.id; render(); $("#view").scrollTop = 0; return; }
+  if (a === "ownerBack") { state.ownerId = null; render(); return; }
+  if (a === "ownerFilter") { state.ownerFilter = t.dataset.v; render(); return; }
+  if (a === "ownerReview") return ownerReview(t.dataset.id);
+});
+async function clearAllData() {
+  let failed = 0;
+  const recs = [...state.receipts], reps = [...state.reports];
+  if (Store.db) {
+    for (const r of recs) {
+      try { await Store.db.collection("receipts").doc(r.id).delete(); } catch { failed++; }
+      if (assetsApi) for (const p of r.photos || []) if (p.asset_id) { try { await assetsApi.delete(p.asset_id); } catch {} }
+    }
+    for (const r of reps) { try { await Store.db.collection("eos_reports").doc(r.id).delete(); } catch { failed++; } }
+  }
+  state.receipts = state.receipts.filter(r => Store.db && !recs.includes(r) ? true : false);
+  state.reports = state.reports.filter(r => Store.db && !reps.includes(r) ? true : false);
+  if (!Store.db) Store.saveLocal();
+  try { Object.keys(localStorage).filter(k => k.startsWith("shiftclose2.draft.") || k.startsWith("shiftclose.draft.")).forEach(k => localStorage.removeItem(k)); } catch {}
+  blobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch {} }); blobUrls.clear();
+  resetCapture(); state.eos = null; state.eosKey = null; state.eosDirty = false; state.eosStage = "form"; state.detailId = null; state.ownerId = null;
+  return failed;
+}
+function resetCapture(keepType) {
+  const c = state.capture;
+  state.capture = { stage:"pick", type: keepType ? c.type : "EOS_SHIFT_REPORT", pos: keepType ? c.pos : "", photos:[], sampleId:null, recordId:null, progress:null };
+}
+document.addEventListener("change", ev => {
+  const t = ev.target;
+  if (t.id === "fileCam" || t.id === "fileLib") { const files = [...t.files]; t.value = ""; if (state.capture.stage !== "pick") resetCapture(true); addFiles(files, t.id === "fileCam" ? "camera" : "library"); return; }
+  if (t.id === "posSel") { state.capture.pos = t.value; return; }
+});
+document.addEventListener("input", ev => {
+  const t = ev.target;
+  if (t.dataset.eos && state.eos) {
+    const path = t.dataset.eos, isText = path === "operator" || path === "notes";
+    const v = isText ? t.value : (t.value.trim() === "" ? null : parseNum(t.value));
+    eosSet(path, v);
+    t.classList.toggle("blank", !isText && v === null);
+    state.eosDirty = true; recalcEos(); clearTimeout(window.__dr); window.__dr = setTimeout(saveDraftLocal, 500);
+  }
+  if (t.dataset.reason && state.eos) { state.eos.reasons[t.dataset.reason] = t.value; state.eosDirty = true; clearTimeout(window.__dr); window.__dr = setTimeout(saveDraftLocal, 500); }
+  if (t.dataset.kf) t.classList.toggle("blank", t.value.trim() === "");
+});
+document.addEventListener("dragover", e => { if ($("#drop")) e.preventDefault(); });
+document.addEventListener("drop", e => { if (!$("#drop")) return; e.preventDefault(); const f = [...(e.dataTransfer?.files || [])]; if (f.length) addFiles(f, "library"); });
+
+/* ───────────── Start ───────────── */
+render(); renderSvc();
+Store.init(); initCaps();
+</script>
+
+</body>
+</html>

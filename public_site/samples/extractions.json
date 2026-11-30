@@ -1,0 +1,1245 @@
+{
+ "_note": "Pre-read results for the sample documents (Truganina VIC; EOS tapes 26/11/26, paid-out receipt 25/11/26). Used only when AI reading is not available in the viewer. Transcribed from the photos by PQT; figures are client sample evidence, not authenticated. Rows are [label, count/qty, value, confidence]; header rows are [label, value, confidence].",
+ "s-pos1": {
+  "document_type": "EOS_SHIFT_REPORT",
+  "title": "END OF SHIFT",
+  "printed_by": "Pearl Energy Truganina",
+  "header": [
+   [
+    "Sales report from",
+    "25-Nov-2026 18:34:48",
+    "h"
+   ],
+   [
+    "To",
+    "26-Nov-2026 18:40:21",
+    "h"
+   ],
+   [
+    "Terminal",
+    "POS 1 - POS 01",
+    "h"
+   ],
+   [
+    "Audit #",
+    "1164",
+    "h"
+   ],
+   [
+    "Printed",
+    "Printed from POS 1 at 26-Nov-2026 18:40:25",
+    "h"
+   ]
+  ],
+  "sections": [
+   {
+    "name": "Sales",
+    "rows": [
+     [
+      "Gross Sales",
+      "19096.5400",
+      "48120.66",
+      "h"
+     ],
+     [
+      "Promotions",
+      "162",
+      "(500.17)",
+      "h"
+     ],
+     [
+      "NETT Sales",
+      "",
+      "47620.49",
+      "h"
+     ],
+     [
+      "Rounding",
+      "",
+      "(0.18)",
+      "h"
+     ],
+     [
+      "PAID OUT",
+      "",
+      "(317.50)",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "47302.81",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Amounts tendered",
+    "rows": [
+     [
+      "CASH",
+      "88",
+      "3246.45",
+      "h"
+     ],
+     [
+      "EFTPOS",
+      "622",
+      "39705.14",
+      "h"
+     ],
+     [
+      "MOTOR PASS",
+      "2",
+      "149.27",
+      "h"
+     ],
+     [
+      "FLEET CARD",
+      "6",
+      "2445.65",
+      "h"
+     ],
+     [
+      "MANUAL EFTPOS",
+      "22",
+      "1893.30",
+      "h"
+     ],
+     [
+      "Cash Out",
+      "8",
+      "300.00",
+      "h"
+     ],
+     [
+      "Subtotal",
+      "",
+      "47139.81",
+      "h"
+     ],
+     [
+      "ACCOUNT",
+      "1",
+      "163.00",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "47302.81",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Banking",
+    "rows": [
+     [
+      "CASH",
+      "",
+      "2946.45",
+      "h"
+     ],
+     [
+      "EFTPOS",
+      "",
+      "39705.14",
+      "h"
+     ],
+     [
+      "MOTOR PASS",
+      "",
+      "149.27",
+      "h"
+     ],
+     [
+      "FLEET CARD",
+      "",
+      "2445.65",
+      "h"
+     ],
+     [
+      "MANUAL EFTPOS",
+      "",
+      "1893.30",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "47139.81",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Sales categories",
+    "rows": [
+     [
+      "FUEL",
+      "",
+      "38485.43",
+      "h"
+     ],
+     [
+      "SHOP",
+      "",
+      "9135.06",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Price levels",
+    "rows": [
+     [
+      "OVERRIDE PRICE",
+      "18170.5400",
+      "40805.38",
+      "h"
+     ],
+     [
+      "1-Normal Price",
+      "926.0000",
+      "6815.11",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Promotions",
+    "rows": [
+     [
+      "3DAVA FOR 10$",
+      "28",
+      "(56.00)",
+      "h"
+     ],
+     [
+      "5c/L Off",
+      "49",
+      "(242.48)",
+      "h"
+     ],
+     [
+      "COOL 3 FOR 20",
+      "10",
+      "(30.00)",
+      "h"
+     ],
+     [
+      "INDIAN SNAKS 2 FO",
+      "2",
+      "(2.20)",
+      "h"
+     ],
+     [
+      "P13 4N20 KS Sausa",
+      "3",
+      "(1.50)",
+      "h"
+     ],
+     [
+      "P13 Celsius 330mL",
+      "3",
+      "(10.50)",
+      "h"
+     ],
+     [
+      "P13 Coca-Cola 330",
+      "2",
+      "(1.00)",
+      "h"
+     ],
+     [
+      "P13 Coke 600mL 2",
+      "5",
+      "(17.50)",
+      "h"
+     ],
+     [
+      "P13 Cool Ridge 60",
+      "1",
+      "(0.90)",
+      "h"
+     ],
+     [
+      "P13 Dare 500mL 2",
+      "1",
+      "(1.40)",
+      "h"
+     ],
+     [
+      "P13 Dare 750mL 2",
+      "1",
+      "(2.00)",
+      "h"
+     ],
+     [
+      "P13 DF Smoothie 4",
+      "2",
+      "(6.00)",
+      "h"
+     ],
+     [
+      "P13 MFLS 450mL 2",
+      "1",
+      "(2.40)",
+      "h"
+     ],
+     [
+      "P13 Mix + Match 2",
+      "4",
+      "(11.90)",
+      "h"
+     ],
+     [
+      "P13 Mix + Save An",
+      "7",
+      "(15.45)",
+      "h"
+     ],
+     [
+      "P13 Monster 500mL",
+      "3",
+      "(11.97)",
+      "h"
+     ],
+     [
+      "P13 Mother 500mL",
+      "1",
+      "(2.98)",
+      "h"
+     ],
+     [
+      "P13 Mother 500mL",
+      "1",
+      "0.50",
+      "h"
+     ],
+     [
+      "P13 Pepsi + Lipto",
+      "1",
+      "(0.50)",
+      "h"
+     ],
+     [
+      "P13 Pepsi + Lipto",
+      "2",
+      "(6.40)",
+      "h"
+     ],
+     [
+      "P13 Pepsi 440mL 2",
+      "4",
+      "(9.60)",
+      "h"
+     ],
+     [
+      "P13 Powerade 1L 2",
+      "2",
+      "(10.00)",
+      "h"
+     ],
+     [
+      "P13 Pura 2L Milk",
+      "3",
+      "(1.80)",
+      "h"
+     ],
+     [
+      "P13 Red Bull 250m",
+      "1",
+      "0.55",
+      "h"
+     ],
+     [
+      "P13 Schweppes 1.1",
+      "2",
+      "(15.20)",
+      "h"
+     ],
+     [
+      "P13 Up & Go 500mL",
+      "2",
+      "1.00",
+      "h"
+     ],
+     [
+      "P13 V 250mL 4pk 2",
+      "1",
+      "(2.96)",
+      "h"
+     ],
+     [
+      "P13 V 500mL 2 for",
+      "5",
+      "(10.60)",
+      "h"
+     ],
+     [
+      "P13 V Energy 250m",
+      "1",
+      "(0.98)",
+      "h"
+     ],
+     [
+      "RMD 3 FOR 10",
+      "14",
+      "(28.00)",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "(500.17)",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Tax amounts",
+    "rows": [
+     [
+      "GST",
+      "4312.28",
+      "47598.64",
+      "h"
+     ],
+     [
+      "GST-Free",
+      "0.00",
+      "21.85",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "47620.49",
+      "m"
+     ]
+    ]
+   },
+   {
+    "name": "Functions",
+    "rows": [
+     [
+      "Number of Sales",
+      "",
+      "731",
+      "h"
+     ],
+     [
+      "Avg $ per Sale",
+      "",
+      "65.14",
+      "h"
+     ],
+     [
+      "Voids",
+      "617.75",
+      "2630.36",
+      "m"
+     ]
+    ]
+   },
+   {
+    "name": "Safe drop",
+    "rows": [
+     [
+      "SAFE DROP AMOUNT",
+      "",
+      "2960.00",
+      "h"
+     ]
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "name": "Cash declaration (Audit 270192,1)",
+    "columns": [
+     "Tender",
+     "Expected",
+     "Actual",
+     "Variance"
+    ],
+    "rows": [
+     [
+      "CASH",
+      "2946.45",
+      "2960.00",
+      "13.55"
+     ],
+     [
+      "EFTPOS",
+      "39705.14",
+      "39705.14",
+      "0.00"
+     ],
+     [
+      "MOTOR PASS",
+      "149.27",
+      "",
+      ""
+     ],
+     [
+      "FLEET CARD",
+      "2445.65",
+      "",
+      ""
+     ],
+     [
+      "MANUAL EFT",
+      "1893.30",
+      "",
+      ""
+     ],
+     [
+      "ACCOUNT",
+      "163.00",
+      "163.00",
+      "0.00"
+     ],
+     [
+      "Totals",
+      "47302.81",
+      "42828.14",
+      "-4474.67"
+     ]
+    ]
+   },
+   {
+    "name": "Department sales - Fuel (25-Nov-2026 18:34:48 to 26-Nov-2026 18:40:21)",
+    "columns": [
+     "No",
+     "Department",
+     "Litres",
+     "Amount"
+    ],
+    "rows": [
+     [
+      "1",
+      "PREMIUM DIESEL",
+      "9589.2100",
+      "22249.01"
+     ],
+     [
+      "2",
+      "ULP 91",
+      "5325.7300",
+      "9895.03"
+     ],
+     [
+      "3",
+      "PULP 95",
+      "1662.2200",
+      "3255.14"
+     ],
+     [
+      "30",
+      "PULP 98",
+      "1494.3800",
+      "3086.25"
+     ],
+     [
+      "",
+      "Total",
+      "18071.5400",
+      "38485.43"
+     ]
+    ]
+   },
+   {
+    "name": "Department sales - Shop",
+    "columns": [
+     "No",
+     "Department",
+     "Qty",
+     "Amount"
+    ],
+    "rows": [
+     [
+      "4",
+      "OLD POS ITEMS",
+      "64.0000",
+      "476.30"
+     ],
+     [
+      "13",
+      "HEALTH AND BEAUTY",
+      "3.0000",
+      "22.45"
+     ],
+     [
+      "14",
+      "Lighters Accessories and Gift",
+      "6.0000",
+      "22.35"
+     ],
+     [
+      "31",
+      "HOT FOOD - 2",
+      "377.0000",
+      "6254.05"
+     ],
+     [
+      "35",
+      "FOOD AND COFFEE",
+      "163.0000",
+      "343.50"
+     ],
+     [
+      "37",
+      "INDIAN GROCERIES & DRINKS",
+      "22.0000",
+      "113.65"
+     ],
+     [
+      "38",
+      "MARKET GROCER",
+      "1.0000",
+      "6.95"
+     ],
+     [
+      "39",
+      "AMERICAN PRODUCTS",
+      "12.0000",
+      "58.15"
+     ],
+     [
+      "40",
+      "SMOKEMART",
+      "6.0000",
+      "284.70"
+     ],
+     [
+      "101",
+      "AUTOMOTIVE & HARDWARE",
+      "2.0000",
+      "19.95"
+     ],
+     [
+      "102",
+      "CHIPS & NUTS",
+      "6.0000",
+      "27.95"
+     ],
+     [
+      "104",
+      "CONFECTIONERY",
+      "25.0000",
+      "81.00"
+     ],
+     [
+      "105",
+      "DRINKS",
+      "167.0000",
+      "719.93"
+     ],
+     [
+      "106",
+      "DAIRY & MILK",
+      "20.0000",
+      "90.65"
+     ],
+     [
+      "111",
+      "ICE CREAM",
+      "1.0000",
+      "3.95"
+     ],
+     [
+      "113",
+      "MOBILE ACCESSORIES",
+      "1.0000",
+      "15.00"
+     ],
+     [
+      "115",
+      "BULK ITEAMS",
+      "4.0000",
+      "70.88"
+     ],
+     [
+      "121",
+      "HOT FOOD & SANDWICH PIE",
+      "145.0000",
+      "523.65"
+     ],
+     [
+      "",
+      "Total",
+      "1025.0000",
+      "9135.06"
+     ],
+     [
+      "",
+      "Grand total",
+      "19096.5400",
+      "47620.49"
+     ]
+    ]
+   }
+  ],
+  "handwriting": [],
+  "key_fields": {
+   "pos_terminal": "POS 1",
+   "audit_no": "1164",
+   "period_from": "2026-11-25T18:34:48",
+   "period_to": "2026-11-26T18:40:21",
+   "gross_sales": 48120.66,
+   "promotions": -500.17,
+   "nett_sales": 47620.49,
+   "rounding": -0.18,
+   "paid_out": -317.5,
+   "tender_cash": 3246.45,
+   "tender_eftpos": 39705.14,
+   "tender_motor_pass": 149.27,
+   "tender_fleet_card": 2445.65,
+   "tender_manual_eftpos": 1893.3,
+   "cash_out": 300.0,
+   "tender_account": 163.0,
+   "fuel_sales": 38485.43,
+   "shop_sales": 9135.06,
+   "safe_drop": 2960.0,
+   "cash_expected": 2946.45,
+   "cash_actual": 2960.0,
+   "cash_variance": 13.55,
+   "fuel_litres_total": 18071.54,
+   "fuel_grades": [
+    {
+     "grade": "PREMIUM DIESEL",
+     "litres": 9589.21,
+     "amount": 22249.01
+    },
+    {
+     "grade": "ULP 91",
+     "litres": 5325.73,
+     "amount": 9895.03
+    },
+    {
+     "grade": "PULP 95",
+     "litres": 1662.22,
+     "amount": 3255.14
+    },
+    {
+     "grade": "PULP 98",
+     "litres": 1494.38,
+     "amount": 3086.25
+    }
+   ],
+   "number_of_sales": 731,
+   "voids_amount": 2630.36,
+   "gst": 4312.28
+  },
+  "legibility": "good",
+  "issues": []
+ },
+ "s-pos2": {
+  "document_type": "EOS_SHIFT_REPORT",
+  "title": "END OF SHIFT",
+  "printed_by": "Pearl Energy Truganina",
+  "header": [
+   [
+    "Sales report from",
+    "25-Nov-2026 18:35:16",
+    "h"
+   ],
+   [
+    "To",
+    "26-Nov-2026 18:41:16",
+    "m"
+   ],
+   [
+    "Terminal",
+    "POS 2 - POS 2 SALES",
+    "h"
+   ],
+   [
+    "Audit #",
+    "433",
+    "h"
+   ],
+   [
+    "Printed",
+    "Printed from POS 2 at 26-Nov-2026 18:41:17",
+    "h"
+   ]
+  ],
+  "sections": [
+   {
+    "name": "Sales",
+    "rows": [
+     [
+      "Gross Sales",
+      "664.9400",
+      "1662.85",
+      "h"
+     ],
+     [
+      "Promotions",
+      "7",
+      "(15.97)",
+      "h"
+     ],
+     [
+      "NETT Sales",
+      "",
+      "1646.88",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "1646.88",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Amounts tendered",
+    "rows": [
+     [
+      "CASH",
+      "1",
+      "2.00",
+      "h"
+     ],
+     [
+      "EFTPOS",
+      "30",
+      "1644.88",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "1646.88",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Banking",
+    "rows": [
+     [
+      "CASH",
+      "",
+      "2.00",
+      "h"
+     ],
+     [
+      "EFTPOS",
+      "",
+      "1644.88",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "1646.88",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Sales categories",
+    "rows": [
+     [
+      "FUEL",
+      "",
+      "1322.83",
+      "h"
+     ],
+     [
+      "SHOP",
+      "",
+      "324.05",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Price levels",
+    "rows": [
+     [
+      "OVERRIDE PRICE",
+      "628.9400",
+      "1470.83",
+      "h"
+     ],
+     [
+      "1-Normal Price",
+      "36.0000",
+      "176.05",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Promotions",
+    "rows": [
+     [
+      "5c/L Off",
+      "4",
+      "(10.19)",
+      "h"
+     ],
+     [
+      "P13 Cool Ridge 60",
+      "2",
+      "(1.80)",
+      "h"
+     ],
+     [
+      "P13 Mix + Match 2",
+      "1",
+      "(3.98)",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "(15.97)",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Tax amounts",
+    "rows": [
+     [
+      "GST",
+      "148.01",
+      "1627.98",
+      "h"
+     ],
+     [
+      "GST-Free",
+      "0.00",
+      "18.90",
+      "h"
+     ],
+     [
+      "Total",
+      "",
+      "1646.88",
+      "h"
+     ]
+    ]
+   },
+   {
+    "name": "Functions",
+    "rows": [
+     [
+      "Number of Sales",
+      "",
+      "31",
+      "h"
+     ],
+     [
+      "Avg $ per Sale",
+      "",
+      "53.13",
+      "m"
+     ],
+     [
+      "Refunds",
+      "21.35",
+      "50.00",
+      "m"
+     ],
+     [
+      "Voids",
+      "79.7",
+      "477.84",
+      "m"
+     ]
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "name": "Cash declaration (Audit 10691,2)",
+    "columns": [
+     "Tender",
+     "Expected",
+     "Actual",
+     "Variance"
+    ],
+    "rows": [
+     [
+      "CASH",
+      "2.00",
+      "",
+      ""
+     ],
+     [
+      "EFTPOS",
+      "1644.88",
+      "1644.88",
+      "0.00"
+     ],
+     [
+      "Totals",
+      "1646.88",
+      "1644.88",
+      "-2.00"
+     ]
+    ]
+   },
+   {
+    "name": "Department sales - Fuel (25-Nov-2026 18:35:16 to 26-Nov-2026 18:41:16)",
+    "columns": [
+     "No",
+     "Department",
+     "Litres",
+     "Amount"
+    ],
+    "rows": [
+     [
+      "1",
+      "PREMIUM DIESEL",
+      "335.1000",
+      "774.62"
+     ],
+     [
+      "2",
+      "ULP 91",
+      "209.0900",
+      "387.72"
+     ],
+     [
+      "30",
+      "PULP 98",
+      "77.7500",
+      "160.49"
+     ],
+     [
+      "",
+      "Total",
+      "621.9400",
+      "1322.83"
+     ]
+    ]
+   },
+   {
+    "name": "Department sales - Shop",
+    "columns": [
+     "No",
+     "Department",
+     "Qty",
+     "Amount"
+    ],
+    "rows": [
+     [
+      "4",
+      "OLD POS ITEMS",
+      "2.0000",
+      "13.00"
+     ],
+     [
+      "31",
+      "HOT FOOD - 2",
+      "10.0000",
+      "199.95"
+     ],
+     [
+      "35",
+      "FOOD AND COFFEE",
+      "10.0000",
+      "21.00"
+     ],
+     [
+      "36",
+      "IPL RETAIL",
+      "1.0000",
+      "11.95"
+     ],
+     [
+      "102",
+      "CHIPS & NUTS",
+      "1.0000",
+      "3.95"
+     ],
+     [
+      "104",
+      "CONFECTIONERY",
+      "1.0000",
+      "3.50"
+     ],
+     [
+      "105",
+      "DRINKS",
+      "13.0000",
+      "50.30"
+     ],
+     [
+      "106",
+      "DAIRY & MILK",
+      "2.0000",
+      "10.90"
+     ],
+     [
+      "121",
+      "HOT FOOD & SANDWICH PIE",
+      "3.0000",
+      "9.50"
+     ],
+     [
+      "",
+      "Total",
+      "43.0000",
+      "324.05"
+     ],
+     [
+      "",
+      "Grand total",
+      "664.9400",
+      "1646.88"
+     ]
+    ]
+   }
+  ],
+  "handwriting": [],
+  "key_fields": {
+   "pos_terminal": "POS 2",
+   "audit_no": "433",
+   "period_from": "2026-11-25T18:35:16",
+   "period_to": "2026-11-26T18:41:16",
+   "gross_sales": 1662.85,
+   "promotions": -15.97,
+   "nett_sales": 1646.88,
+   "tender_cash": 2.0,
+   "tender_eftpos": 1644.88,
+   "fuel_sales": 1322.83,
+   "shop_sales": 324.05,
+   "cash_expected": 2.0,
+   "cash_variance": -2.0,
+   "fuel_litres_total": 621.94,
+   "fuel_grades": [
+    {
+     "grade": "PREMIUM DIESEL",
+     "litres": 335.1,
+     "amount": 774.62
+    },
+    {
+     "grade": "ULP 91",
+     "litres": 209.09,
+     "amount": 387.72
+    },
+    {
+     "grade": "PULP 98",
+     "litres": 77.75,
+     "amount": 160.49
+    }
+   ],
+   "number_of_sales": 31,
+   "refunds_amount": 50.0,
+   "voids_amount": 477.84,
+   "gst": 148.01
+  },
+  "legibility": "good",
+  "issues": [
+   "The tape was photographed in two parts; the 'Functions' section is split across the photos.",
+   "No SAFE DROP AMOUNT line is printed on this tape."
+  ]
+ },
+ "s-paidout": {
+  "document_type": "PAID_OUT",
+  "title": "**TAX INVOICE**",
+  "printed_by": "Pearl Energy Truganina",
+  "header": [
+   [
+    "Business",
+    "Pearl Energy Truganina",
+    "h"
+   ],
+   [
+    "Receipt",
+    "#269005-1",
+    "h"
+   ],
+   [
+    "Operator",
+    "Clerk 1",
+    "h"
+   ],
+   [
+    "Date and time",
+    "25-Nov-2026 06:16:12",
+    "h"
+   ]
+  ],
+  "sections": [
+   {
+    "name": "Transaction",
+    "rows": [
+     [
+      "PAID OUT",
+      "",
+      "$210.00",
+      "h"
+     ],
+     [
+      "TOTAL",
+      "",
+      "$0.00",
+      "h"
+     ],
+     [
+      "CASH",
+      "",
+      "$210.00",
+      "h"
+     ],
+     [
+      "Change",
+      "",
+      "$210.00",
+      "m"
+     ]
+    ]
+   },
+   {
+    "name": "Footer",
+    "rows": [
+     [
+      "*Indicates Taxable item.",
+      "",
+      "",
+      "h"
+     ],
+     [
+      "Powered by Idealpos",
+      "",
+      "",
+      "h"
+     ]
+    ]
+   }
+  ],
+  "tables": [],
+  "handwriting": [
+   {
+    "text": "Hot food",
+    "location": "written across the header, above the date line"
+   }
+  ],
+  "key_fields": {
+   "receipt_no": "#269005-1",
+   "receipt_datetime": "2026-11-25T06:16:12",
+   "amount": 210.0,
+   "description": "Hot food",
+   "payment_method": "Cash",
+   "clerk": "Clerk 1"
+  },
+  "legibility": "good",
+  "issues": [
+   "What was bought is only shown by the handwritten note 'Hot food'; no supplier invoice is attached.",
+   "Clerk 1 is a shared login, so the receipt does not show who paid the money out."
+  ]
+ }
+}
