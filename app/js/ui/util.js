@@ -1,20 +1,9 @@
 /* ───────────── Small helpers ───────────── */
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-const isNum = v => typeof v === "number" && Number.isFinite(v);
-const round2 = v => Math.round(v * 100) / 100;
 const fmtMoney = v => isNum(v) ? (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-AU", { minimumFractionDigits:2, maximumFractionDigits:2 }) : "—";
 const fmtNum = (v, dp=2) => isNum(v) ? v.toLocaleString("en-AU", { minimumFractionDigits:dp, maximumFractionDigits:dp }) : "—";
 const signed = v => isNum(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2}) : "—";
-function parseNum(s) {
-  if (s === null || s === undefined) return null;
-  if (typeof s === "number") return Number.isFinite(s) ? s : null;
-  let t = String(s).trim(); if (!t) return null;
-  let neg = /^\(.*\)$/.test(t) || /^[-−]/.test(t);
-  t = t.replace(/[()$,\s−-]/g, "");
-  if (!/^\d*\.?\d+$/.test(t)) return null;
-  const v = parseFloat(t); return neg ? -v : v;
-}
 const ddmmyy = iso => { if (!iso) return "—"; const [y,m,d] = iso.split("-"); return `${d}/${m}/${y.slice(2)}`; };
 const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-AU", { weekday:"long" });
 const shortDay = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-AU", { weekday:"short" });
@@ -74,6 +63,14 @@ Object.assign(ICON, {
   cal: sv('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   sun: sv('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
   moon: sv('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'),
+  site: sv('<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/><path d="M3 20h18"/>'),
+  sliders: sv('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  users: sv('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.8c1.8.6 3 2.2 3.5 4.7"/>'),
+  scan: sv('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 10h8M8 14h5"/>'),
+  history: sv('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 1.8"/>'),
+  install: sv('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/>'),
+  offline: sv('<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4.2-2.6M19 13a10 10 0 0 0-3.4-2.3M2 9.5a15 15 0 0 1 5-3M22 9.5A15 15 0 0 0 12 5.5"/><circle cx="12" cy="20" r="1"/>'),
+  plus: sv('<path d="M12 5v14M5 12h14"/>'),
   monitor: sv('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>')
 });
 // Pearl Energy mark: a pearl (concentric circles). Brand colours come from the CSS tokens.
@@ -83,8 +80,6 @@ const LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const ACT = {};
 // Change handlers for <select> and <input>: data-change="name" (or the element id).
 const CHANGE = {};
-const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const longDate = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short", year:"numeric" });
 const csvCell = v => { const s = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const compactMoney = v => !isNum(v) ? "—" : Math.abs(v) >= 1e6 ? "$" + (v/1e6).toFixed(2) + "M" : Math.abs(v) >= 1e3 ? "$" + (v/1e3).toFixed(1) + "K" : fmtMoney(v);

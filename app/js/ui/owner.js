@@ -121,7 +121,7 @@ function viewOwnerReport() {
     <div class="kpis">
       <div class="kpi"><span class="k">Total sale</span><span class="v">${esc(fmtMoney(r.sales?.total))}</span></div>
       <div class="kpi"><span class="k">Payments TOTAL</span><span class="v">${esc(fmtMoney(r.computed?.total))}</span></div>
-      <div class="kpi"><span class="k">Till variance</span><span class="v" style="color:${isNum(r.computed?.variance) && Math.abs(r.computed.variance) > TOLERANCE ? "var(--warn)" : "inherit"}">${esc(signed(r.computed?.variance))}</span><span class="s">Tolerance ±${esc(fmtMoney(TOLERANCE))} (proposed)</span></div>
+      <div class="kpi"><span class="k">Till variance</span><span class="v" style="color:${isNum(r.computed?.variance) && Math.abs(r.computed.variance) > tillTol(r.site) ? "var(--warn)" : "inherit"}">${esc(signed(r.computed?.variance))}</span><span class="s">Tolerance ±${esc(fmtMoney(tillTol(r.site)))} (proposed)</span></div>
       <div class="kpi"><span class="k">Flags</span><span class="v" style="color:${d.length ? "var(--bad)" : "var(--ok)"}">${d.length}</span><span class="s">${bankRows.length ? `Bank: ${bOpen ? `${bOpen} to check` : bankRows.some(x => x.status === "PENDING") ? "pending" : "matched"}` : ""}</span></div>
     </div>
     ${reviewCard(r, rv)}
@@ -144,7 +144,7 @@ ACT.ownerStep = t => {
 };
 ACT.reviewSet = t => {
   const r = state.reports.find(x => x.id === t.dataset.id); if (!r) return;
-  const cur = reviewStatus(r), opts = cur ? REVIEW[cur].next : ["APPROVED"];
+  const cur = reviewStatus(r), opts = allowedNext(r);
   openSheet(`<h2>Update review status</h2><p class="small muted" style="margin:0">${esc(SITES[r.site].name)} · ${esc(ddmmyy(r.business_date))} · now <b>${esc(cur ? REVIEW[cur].label : "No flags")}</b></p>
     <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small muted" style="margin-bottom:6px">New status</legend>
       ${opts.map((k, i) => `<label class="row sample" style="cursor:pointer"><input type="radio" name="rvTo" value="${k}" ${i === 0 ? "checked" : ""} style="width:20px;height:20px;flex:none"><span class="grow"><b>${k === "OPEN" && cur && cur !== "OPEN" ? "Reopen" : esc(REVIEW[k].label)}</b><span class="small muted" style="display:block">${{ OPEN:"Needs looking at again.", INVESTIGATING:"You are checking with staff or the paperwork.", RESOLVED:"The cause is known and any fix is done.", APPROVED:"Accepted. Nothing more to do." }[k]}</span></span></label>`).join("")}</fieldset>
@@ -152,12 +152,8 @@ ACT.reviewSet = t => {
     <div class="btnrow"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="reviewGo" data-id="${esc(r.id)}">Save</button></div>`);
 };
 ACT.reviewGo = async t => {
-  const r = state.reports.find(x => x.id === t.dataset.id); if (!r) return;
   const note = ($("#rvNote").value || "").trim(), to = document.querySelector('input[name="rvTo"]:checked')?.value;
   if (!note) { $("#rvNote").setAttribute("aria-invalid", "true"); toast("Add a note to change the status"); return; }
-  const doc = mutable(r), from = reviewStatus(r);
-  doc.review = { status:to, history:[...(r.review?.history || []), { from, to, note, by:state.user.id, by_name:state.user.name, at:new Date().toISOString() }] };
-  if (to === "APPROVED") doc.owner_review = { by:state.user.id, at:new Date().toISOString(), note };
-  doc.updated_at = new Date().toISOString();
-  try { await Store.put("eos_reports", doc); closeSheet(); toast(`Status: ${REVIEW[to].label}`); render(); } catch (e) { toast(`Could not save (${e?.code || "error"})`); }
+  try { await UC.setReview(t.dataset.id, to, note); closeSheet(); toast(`Status: ${REVIEW[to].label}`); render(); }
+  catch (e) { toast(e instanceof ReviewError || e instanceof UseCaseError ? e.message : `Could not save (${e?.code || "error"})`); }
 };

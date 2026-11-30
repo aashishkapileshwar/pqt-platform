@@ -1,0 +1,21 @@
+# Continuous integration: runs on every pull request and every push to main.
+# A pull request can be merged only when this passes (set the branch rule in Settings → Branches; see docs/dora.md).
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Nothing sensitive in the public repo
+        run: python3 tools/check_public.py
+      - name: JavaScript parses
+        run: find app tests -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Unit tests (core rules, app shell, architecture)
+        run: node tests/run-node.js

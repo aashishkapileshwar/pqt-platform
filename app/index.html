@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0B1B33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pearl EOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Pearl Energy End of Shift reconciliation. Proof of concept, demo data only.">
 <title>Pearl Energy</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231F5BD8'/%3E%3Ccircle cx='12' cy='12' r='7' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='2.4' fill='white'/%3E%3C/svg%3E">
@@ -19,17 +25,29 @@
 <input type="file" id="fileLib" accept="image/*" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">
 <div id="sheetHost"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<!-- Load order matters: config → helpers → store → shell → feature modules → app (events + start). See CONTRIBUTING.md. -->
+<!-- Load order matters (clean architecture, inner layers first). See docs/architecture.md.
+     core: pure business rules  →  config: defaults  →  ui/util: page helpers  →  adapters/store: storage
+     →  usecases: what users can do  →  ui: screens  →  adapters/pwa: installed app  →  ui/app: composition root and start -->
+<script src="js/core/primitives.js"></script>
+<script src="js/core/eos-rules.js"></script>
+<script src="js/core/bank-csv.js"></script>
+<script src="js/core/bank-match.js"></script>
+<script src="js/core/review.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/accuracy.js"></script>
 <script src="js/config.js"></script>
-<script src="js/util.js"></script>
-<script src="js/store.js"></script>
-<script src="js/shell.js"></script>
-<script src="js/capture.js"></script>
-<script src="js/eos.js"></script>
-<script src="js/owner.js"></script>
-<script src="js/bank.js"></script>
-<script src="js/analytics.js"></script>
-<script src="js/demo.js"></script>
-<script src="js/app.js"></script>
+<script src="js/ui/util.js"></script>
+<script src="js/adapters/store.js"></script>
+<script src="js/usecases/usecases.js"></script>
+<script src="js/ui/shell.js"></script>
+<script src="js/ui/capture.js"></script>
+<script src="js/ui/eos.js"></script>
+<script src="js/ui/owner.js"></script>
+<script src="js/ui/bank.js"></script>
+<script src="js/ui/analytics.js"></script>
+<script src="js/ui/admin.js"></script>
+<script src="js/ui/demo.js"></script>
+<script src="js/adapters/pwa.js"></script>
+<script src="js/ui/app.js"></script>
 </body>
 </html>

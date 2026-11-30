@@ -262,7 +262,7 @@ h1.page{font-size:24px;line-height:1.2}
 /* ───── App shell ───── */
 html,body{margin:0}
 #app{height:100%}
-.shell{height:100dvh;height:100vh;display:grid;grid-template-rows:56px minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "tabs"}
+.shell{height:100vh;height:100dvh;display:grid;grid-template-rows:56px minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "tabs"}
 @supports (height:100dvh){.shell{height:100dvh}}
 .topbar{grid-area:top;background:var(--head);color:var(--head-ink);display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--head-line);min-width:0}
 .logo{display:flex;align-items:center;gap:9px;color:var(--head-ink);text-decoration:none;border:0;background:none;padding:0;font-weight:650;font-size:16.5px;letter-spacing:-.01em;white-space:nowrap}
@@ -462,3 +462,40 @@ button.kpi:hover{border-color:var(--ink-3)}
 .hbar .tr{height:14px;position:relative}
 .hbar .tr span{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;min-width:2px;background:var(--s1)}
 .hbar .vv{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+
+/* ───────────── Administrator screens ───────────── */
+body[data-role="admin"] main#view{--maxw:1000px}
+.formgrid{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:640px){.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lbl .pre,.lbl .suf{position:relative;display:block}
+.lbl .pre i,.lbl .suf i{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ink-3);font-size:13px;pointer-events:none}
+.lbl .pre i{left:10px}.lbl .pre .field{padding-left:22px}
+.lbl .suf i{right:10px}.lbl .suf .field{padding-right:26px}
+.field[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{width:40px;height:24px;border-radius:12px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+.track{background:var(--ok)}
+.switch input:checked+.track::after{transform:translateX(16px)}
+.switch input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+fieldset.sites{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+fieldset.sites legend{font-weight:600;padding:0;margin-bottom:4px;width:100%}
+.sitepick{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:14px}
+.sitepick input{width:20px;height:20px;accent-color:var(--accent)}
+.card.dim{opacity:.72}
+.ini.lg{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700;font-size:13px;flex:none}
+.savebar{position:sticky;top:-16px;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warn-soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 4px 14px rgba(16,24,40,.08)}
+.chg{border-left:3px solid var(--accent);padding:2px 0 2px 8px}
+.navbtn .short{display:none}
+@media (min-width:760px) and (max-width:1099px){.navbtn .full{display:none}.navbtn .short{display:inline}}
+
+/* ───────────── Installed app (PWA) ───────────── */
+.netbar{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:8px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn)}
+.netbar svg{width:18px;height:18px;flex:none}
+@media (display-mode:standalone){
+  .shell{grid-template-rows:calc(56px + env(safe-area-inset-top)) minmax(0,1fr) auto}
+  .topbar{padding-top:env(safe-area-inset-top)}
+}
+@media (display-mode:standalone) and (min-width:760px){.shell{grid-template-rows:calc(56px + env(safe-area-inset-top)) minmax(0,1fr)}}
+@media (max-width:519px){.savebar .small{display:none}.savebar .grow{flex-basis:100%}}

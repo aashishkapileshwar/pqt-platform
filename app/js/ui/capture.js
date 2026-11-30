@@ -33,7 +33,7 @@ function viewToday() {
   const subm = rep && rep.status !== "DRAFT";
   const done = tapes.filter(t => t.hits.some(h => h.status === "CONFIRMED")).length + (subm ? 1 : 0);
   const total = s.columns.length + 1;
-  return `
+  return installNudge() + `
     ${state.loadSlow ? `<div class="banner warn">${ICON.warn}<div>Records are taking longer than usual to load.</div></div>` : ""}
     <div class="card">
       <div><div class="eyebrow">Shift close · ${esc(dayName(state.date))}</div><h2>${esc(s.name)} ${esc(s.state)} · ${esc(ddmmyy(state.date))}</h2></div>

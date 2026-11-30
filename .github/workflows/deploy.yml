@@ -1,0 +1,44 @@
+# Continuous delivery: every push to main is tested, stamped with its commit and published to GitHub Pages.
+# Each run is recorded as a deployment to the github-pages environment, which the DORA metrics read.
+# One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test before publishing
+        run: |
+          python3 tools/check_public.py
+          node tests/run-node.js
+      - name: Stamp the build
+        run: |
+          printf '{ "version": "%s", "commit": "%s", "built_at": "%s" }\n' "$(sed -n 's/^const APP_VERSION = "\([^"]*\)".*/\1/p' app/js/config.js)" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > app/version.json
+          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" app/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}app/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

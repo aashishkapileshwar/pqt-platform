@@ -42,10 +42,10 @@ function synthReport(code, date) {
     const cash = round2(C - noncash - po + (i === 0 ? v : 0));
     if (e.pay["Final Drop"]) { const fd = round2(cash * .3); e.pay["Final Drop"][c] = fd; e.pay["Safe Drop"][c] = round2(cash - fd); } else e.pay["Safe Drop"][c] = cash;
   });
-  const t = computeEos(e); e.computed = { row_totals:t.rowTotals, col_totals:t.colTotals, total:t.grand, variance:t.variance, drive_off_total:t.driveTotal, blanks:0 };
+  const t = tillTotals(SITES[code], e); e.computed = { row_totals:t.rowTotals, col_totals:t.colTotals, total:t.grand, variance:t.variance, drive_off_total:t.driveTotal, blanks:0 };
   // flags the staff member could not clear, as the live check would raise them
   const d = [], poTotal = round2(cols.reduce((a, c) => a + e.pay["Paid Out"][c], 0));
-  if (Math.abs(t.variance) > TOLERANCE) d.push({ id:"variance", group:"shift", label:`Till ${t.variance > 0 ? "over" : "short"} by ${fmtMoney(Math.abs(t.variance))}`, entered:t.grand, expected:total, diff:t.variance, unit:"$", enteredLabel:"Payments TOTAL", expectedLabel:"Total sale", note:`Outside the ±${fmtMoney(TOLERANCE)} tolerance (proposed).`, src:[], reason:pick(t.variance > 0 ? SYN_REASONS.over : SYN_REASONS.short) });
+  if (Math.abs(t.variance) > tillTol(code)) d.push({ id:"variance", group:"shift", label:`Till ${t.variance > 0 ? "over" : "short"} by ${fmtMoney(Math.abs(t.variance))}`, entered:t.grand, expected:total, diff:t.variance, unit:"$", enteredLabel:"Payments TOTAL", expectedLabel:"Total sale", note:`Outside the ±${fmtMoney(tillTol(code))} tolerance (proposed).`, src:[], reason:pick(t.variance > 0 ? SYN_REASONS.over : SYN_REASONS.short) });
   if (r() < .12) { const gap = round2(40 + Math.floor(r() * 12) * 10); d.push({ id:"po", group:"shift", label:"Paid outs without a receipt", entered:round2(poTotal - gap), expected:poTotal, diff:-gap, unit:"$", enteredLabel:"Receipts", expectedLabel:"Paid out on POS", note:`${fmtMoney(gap)} of cash paid out of the till has no receipt.`, src:[], reason:pick(SYN_REASONS.po) }); }
   if (r() < .05) d.push({ id:`pay|Fleet Card|${cols[0]}`, group:"entry", label:`Fleet Card · ${cols[0]}`, entered:round2(e.pay["Fleet Card"][cols[0]] + 10), expected:e.pay["Fleet Card"][cols[0]], diff:10, unit:"$", note:"", src:[], reason:"Kept: the fleet docket shows a $10 manual top-up that is not on the tape." });
   e.discrepancies = d; e.status = d.length ? "FLAGGED" : "SUBMITTED";

@@ -1,9 +1,13 @@
-/* ───────────── State ───────────── */
+/* Adapter: storage and the Claude capabilities (database, AI reading, photo storage, downloads).
+   It implements the repository port used by usecases/usecases.js. It does not draw screens: it reports
+   what happened through Store.listener (set in ui/app.js), so the screens decide what to redraw.
+
+   ───────────── State ───────────── */
 // Rows from the shared database can be read-only: work on plain copies
 const mutable = o => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };
 const state = {
   user:null, role:null, route:"today", site:"TRU", date:null,
-  receipts:[], reports:[], statements:[], bankNotes:[], loaded:false,
+  receipts:[], reports:[], statements:[], bankNotes:[], configVersions:[], loaded:false, cfgDraft:null,
   capture:{ stage:"pick", type:"EOS_SHIFT_REPORT", pos:"", photos:[], sampleId:null, recordId:null, progress:null },
   detailId:null, eos:null, eosKey:null, eosStage:"form",
   // owner
@@ -24,27 +28,30 @@ const COLLECTIONS = {
   receipts:        { key:"receipts",   order:"captured_at", limit:600 },
   eos_reports:     { key:"reports",    order:"updated_at",  limit:600, reports:true },
   bank_statements: { key:"statements", order:"uploaded_at", limit:100 },
-  bank_notes:      { key:"bankNotes",  order:"at",          limit:500 }
+  bank_notes:      { key:"bankNotes",  order:"at",          limit:500 },
+  config_versions: { key:"configVersions", order:"version",  limit:200, config:true }
 };
 const Store = {
   db:null, mode:"connecting",
+  listener:null, // (event, detail) => void: "ready", "status", "data", "full", "caps"
+  emit(ev, detail) { try { this.listener?.(ev, detail || {}); } catch (e) { console.error(e); } },
   async init() {
     let db = null;
     try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
     if (db) { this.db = db; this.mode = "shared"; svc.db = "shared"; this.subscribe(); }
     else { this.mode = "local"; svc.db = "local"; this.loadLocal(); }
-    render();
+    this.emit("ready");
   },
   subscribe() {
-    const timer = setTimeout(() => { if (!state.loaded) { state.loadSlow = true; render(); } }, 10000);
-    const onErr = e => { clearTimeout(timer); state.loadError = e?.code || "unavailable"; render(); };
+    const timer = setTimeout(() => { if (!state.loaded) { state.loadSlow = true; this.emit("status"); } }, 10000);
+    const onErr = e => { clearTimeout(timer); state.loadError = e?.code || "unavailable"; this.emit("status"); };
     let first = 0;
     Object.entries(COLLECTIONS).forEach(([name, c]) => {
       this.db.collection(name).orderBy(c.order, "desc").limit(c.limit).onSnapshot(s => {
         clearTimeout(timer);
         state[c.key] = s.docs.map(d => d.data()).filter(Boolean).map(mutable);
         if (!state.loaded && ++first >= 2) { state.loaded = true; state.loadSlow = false; }
-        onData(!!c.reports, name);
+        this.changed(c, name);
       }, onErr);
     });
   },
@@ -58,7 +65,7 @@ const Store = {
   saveLocal() {
     const d = {}; Object.values(COLLECTIONS).forEach(c => { d[c.key] = state[c.key]; });
     try { localStorage.setItem("shiftclose.records", JSON.stringify(d)); }
-    catch { toast("This browser's storage is full. Clear data or remove a bank statement."); }
+    catch { this.emit("full"); }
   },
   list(coll) { return state[COLLECTIONS[coll].key]; },
   async put(coll, doc, opts = {}) {
@@ -73,7 +80,7 @@ const Store = {
       }
       upsert(); // keep the local copy fresh until the snapshot arrives
     } else {
-      upsert(); if (!opts.defer) { this.saveLocal(); onData(!!COLLECTIONS[coll].reports, coll); }
+      upsert(); if (!opts.defer) { this.saveLocal(); this.changed(COLLECTIONS[coll], coll); }
     }
   },
   async remove(coll, id) {
@@ -81,26 +88,11 @@ const Store = {
     if (this.db) await this.db.collection(coll).doc(id).delete();
     const c = COLLECTIONS[coll]; state[c.key] = state[c.key].filter(x => x.id !== id);
     if (!this.db) this.saveLocal();
-    onData(!!c.reports, coll);
+    this.changed(c, coll);
   },
-  flush() { if (!this.db) { this.saveLocal(); onData(true); } }
+  flush() { if (!this.db) { this.saveLocal(); this.changed({ reports:true }, null); } },
+  changed(c, coll) { dataVer++; this.emit("data", { reportsChanged:!!c.reports, configChanged:!!c.config, coll }); }
 };
-function onData(reportsChanged) {
-  dataVer++;
-  if (!state.user) return;
-  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.closest("#view");
-  if (state.role === "owner") { if (!typing) render(); else renderChrome(); return; }
-  renderChrome();
-  if (state.detailId) return;
-  if (state.route === "eos") {
-    if (reportsChanged && !state.eosDirty) { state.eos = null; if (!typing) render(); }
-    else if (state.eos && state.eosStage === "form" && state.eos.checks_run) refreshFlags();
-    return;
-  }
-  if (state.route === "capture" && state.capture.stage !== "pick") return; // don't disturb an active capture
-  if (!typing) render();
-}
-
 /* ───────────── Capabilities ───────────── */
 async function initCaps() {
   const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
@@ -114,7 +106,7 @@ async function initCaps() {
   svc.assets = a ? "on" : "off";
   svc.downloads = !!dl;
   if (u) { try { svc.uid = await u.id(); } catch {} }
-  render();
+  Store.emit("caps");
 }
 async function nameFor(id) {
   if (!id) return "Unknown";

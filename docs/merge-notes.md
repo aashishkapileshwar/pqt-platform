@@ -28,6 +28,7 @@ This repo (v0.5) is one app that keeps the strongest parts of each.
   - Reads dates as dd/mm/yy, d Mon yy or ISO, and reads $, commas, brackets and CR/DR on amounts.
   - The owner checks the detected columns and a preview before anything is loaded.
 - **Duplicates:** a line already loaded (same date, description, amount and balance) is skipped, so overlapping statements are safe.
+- **Credits, not debits (confirmed 30/11/26):** the app matches money coming in (card settlements and cash deposits). Debits are loaded and listed but not matched.
 - **What is expected:** for each submitted EOS report (latest revision), the totals across POS columns for EFTPOS, Manual EFTPOS, AMEX, Motor Pass, Fleet Card, Mobil Card and cash (Safe Drop and Final Drop).
 - **Matching passes:**
   1. One credit for one day, to the cent.
@@ -42,5 +43,5 @@ This repo (v0.5) is one app that keeps the strongest parts of each.
 ## Not done yet
 - Excel (.xlsx) statements. PDF statements need OCR.
 - Real sign-in (Microsoft or Google), real roles and site access, notifications to the owner.
-- Build B's admin screens (POS data uploads, site configuration, OCR accuracy review) and department-sales analytics. These need Idealpos exports.
+- Build B's admin screens: site configuration and OCR accuracy review were added in v0.6 (with rules, users and a change log). POS data uploads and department-sales analytics still need Idealpos exports.
 - Matching debits (fuel supplier invoices) to deliveries, which is UC-02.

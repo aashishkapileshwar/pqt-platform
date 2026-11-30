@@ -11,7 +11,8 @@ const SITES = {
 };
 const PAY_KEY = { "EFTPOS":"tender_eftpos", "Manual EFTPOS":"tender_manual_eftpos", "AMEX":"tender_amex", "Mobil Card":"tender_mobil_card",
   "Motor Pass":"tender_motor_pass", "Fleet Card":"tender_fleet_card", "Accounts":"tender_account", "Paid In":"paid_in", "Paid Out":"paid_out", "Safe Drop":"safe_drop" };
-const TOLERANCE = 5.00; // proposed till tolerance in AUD, to be set per site (open decision)
+const DEFAULT_TILL_TOLERANCE = 5.00; // proposed till tolerance in AUD; the administrator sets it per site (Rules)
+const APP_VERSION = "0.6"; // the deploy workflow stamps this with the commit into version.json
 const DEMO = { site:"TRU", date:"2026-11-26" };
 
 const MATCH_TOL = 0.005; // staff entries must match the receipt to the cent
@@ -51,12 +52,15 @@ const DEMO_ENTRIES = {
 const USERS = [
   { id:"u-staff-tru", name:"Demo staff, Truganina", initials:"ST", email:"staff.truganina@example.com", role:"staff", sites:["TRU"] },
   { id:"u-staff-wwa", name:"Demo staff, Wee Waa", initials:"SW", email:"staff.weewaa@example.com", role:"staff", sites:["WWA"] },
-  { id:"u-owner", name:"Demo business owner", initials:"BO", email:"owner@example.com", role:"owner", sites:["TRU","WWA"] }
+  { id:"u-owner", name:"Demo business owner", initials:"BO", email:"owner@example.com", role:"owner", sites:["TRU","WWA"] },
+  { id:"u-admin", name:"Demo administrator", initials:"AD", email:"admin@example.com", role:"admin", sites:["TRU","WWA"] }
 ];
-const ROLE_LABEL = { staff:"Site staff", owner:"Business owner" };
+const ROLE_LABEL = { staff:"Site staff", owner:"Business owner", admin:"Administrator" };
 const PERMS = {
   staff: ["eos.capture","eos.submit","settings.self"],
-  owner: ["recon.view","recon.review","bank.view","bank.upload","analytics.view","analytics.export","demo.load","settings.self"]
+  owner: ["recon.view","recon.review","bank.view","bank.upload","analytics.view","analytics.export","demo.load","audit.view","settings.self"],
+  // The administrator configures sites, rules and users but does not see shift money or bank figures (separation of duties)
+  admin: ["admin.config","admin.accuracy","audit.view","settings.self"]
 };
 // Routes: label, permission, nav icon key, which nav group
 const ROUTES = {
@@ -67,22 +71,22 @@ const ROUTES = {
   reports:   { label:"Reports", perm:"recon.view", icon:"list", group:"Reconciliation" },
   bank:      { label:"Bank", perm:"bank.view", icon:"bank", group:"Reconciliation" },
   analytics: { label:"Analytics", perm:"analytics.view", icon:"chart", group:"Insights" },
+  sites:     { label:"Sites", perm:"admin.config", icon:"site", group:"Administration" },
+  rules:     { label:"Rules", perm:"admin.config", icon:"sliders", group:"Administration" },
+  users:     { label:"Users", perm:"admin.config", icon:"users", group:"Administration" },
+  accuracy:  { label:"Reading accuracy", short:"Accuracy", perm:"admin.accuracy", icon:"scan", group:"Quality" },
+  changes:   { label:"Change log", short:"Changes", perm:"audit.view", icon:"history", group:"Governance" },
   settings:  { label:"Settings", perm:"settings.self", icon:"gear", group:null }
 };
-const NAV = { staff:["today","capture","eos"], owner:["overview","reports","bank","analytics"] };
-const HOME = { staff:"today", owner:"overview" };
+const NAV = { staff:["today","capture","eos"], owner:["overview","reports","bank","analytics","changes"], admin:["sites","rules","users","accuracy","changes"] };
+const HOME = { staff:"today", owner:"overview", admin:"sites" };
 
-/* ───────────── Owner review workflow (BRD: Open → Investigating → Resolved → Approved, with reopen) ───────────── */
-const REVIEW = {
-  OPEN:{ label:"Open", tone:"bad", next:["INVESTIGATING","RESOLVED"] },
-  INVESTIGATING:{ label:"Investigating", tone:"warn", next:["RESOLVED","OPEN"] },
-  RESOLVED:{ label:"Resolved", tone:"accent", next:["APPROVED","OPEN"] },
-  APPROVED:{ label:"Approved", tone:"ok", next:["OPEN"] }
-};
+/* Owner review workflow: see core/review.js (REVIEW, reviewStatus, applyReview). */
 
 /* ───────────── Bank reconciliation (Day 2) ─────────────
    Expected settlements come from the EOS report figures staff submitted (latest revision).
-   Windows are calendar days after the business date and are PLACEHOLDERS to confirm with the owner and bank. */
+   Windows are calendar days after the business date. The lag values below are the defaults; the administrator changes them in Rules.
+   They are PLACEHOLDERS to confirm with the owner and the bank. */
 const TENDERS = [
   { k:"eftpos", label:"EFTPOS", pays:["EFTPOS"], lag:[1,3], match:/(MERCHANT|EFTPOS|NAB).*(SETTLE|SETL|STLMT)|SETTLEMENT.*EFTPOS/i, not:/MANUAL|AMEX|FLEET|MOTOR ?PASS|MOBIL/i },
   { k:"manual", label:"Manual EFTPOS", pays:["Manual EFTPOS"], lag:[1,3], match:/MANUAL/i },
@@ -93,7 +97,6 @@ const TENDERS = [
   { k:"cash", label:"Cash deposit (safe drops)", pays:["Safe Drop","Final Drop"], lag:[0,4], match:/CASH DEP|DEPOSIT.*CASH|CASH.*DEPOSIT|BANK@POST|COIN DEP/i }
 ];
 const BANK_NOT_MATCHED = "Accounts (paid later by the customer), Paid In and Paid Out are not settled through the bank, so they are not matched.";
-const BANK_VARIANCE_BAND = a => Math.max(100, Math.abs(a) * 0.02); // a credit this close to the expected amount is shown as a Variance, not unmatched
 const BANK_STATUS = {
   MATCHED:{ label:"Matched", tone:"ok", icon:"check" },
   COMBINED:{ label:"Matched, combined", tone:"ok", icon:"check" },
@@ -105,3 +108,17 @@ const BANK_STATUS = {
 };
 SITES.TRU.bank = { account:"Truganina operating account (synthetic)" };
 SITES.WWA.bank = { account:"Wee Waa operating account (synthetic)" };
+
+/* ───────────── Settings: the defaults above, overridden by the administrator's latest saved version ─────────────
+   Templates (POS columns, grades, payment rows) come from the paper EOS reports and are not editable in the app. */
+const DEFAULT_SETTINGS = defaultSettings({ sites:SITES, users:USERS, tenders:TENDERS, tolerance:DEFAULT_TILL_TOLERANCE, varianceMin:100, variancePct:2 });
+let SETTINGS = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+const tillTol = code => SETTINGS.sites[code]?.tillTolerance ?? DEFAULT_TILL_TOLERANCE;
+const bankBand = () => varianceBand(SETTINGS.bank.varianceMin, SETTINGS.bank.variancePct);
+// Copy the current settings onto the globals the screens read (SITES, TENDERS, USERS)
+function applySettings(s) {
+  SETTINGS = s;
+  Object.entries(s.sites).forEach(([c, x]) => { if (!SITES[c]) return; SITES[c].name = x.name; SITES[c].active = x.active; SITES[c].tillTolerance = x.tillTolerance; SITES[c].bank.account = x.bankAccount; });
+  TENDERS.forEach(t => { const w = s.bank.windows[t.k]; if (w) t.lag = [w[0], w[1]]; });
+  USERS.length = 0; s.users.forEach(u => USERS.push({ ...u, sites:[...u.sites] }));
+}
