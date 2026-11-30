@@ -1,0 +1,14 @@
+name: Public content check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nothing sensitive in the public repo
+        run: python3 tools/check_public.py
+      - name: JavaScript parses
+        run: for f in app/js/*.js; do node --check "$f" || exit 1; done
