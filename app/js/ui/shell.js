@@ -26,13 +26,15 @@ const themeSeg = () => { const t = getTheme(); return `<div class="themeseg" rol
 const RINGS = '<svg class="rings" viewBox="0 0 520 520" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="260" cy="260" r="250"/><circle cx="260" cy="260" r="180"/><circle cx="260" cy="260" r="110"/></svg>';
 function renderSignIn(err) {
   document.body.dataset.role = "";
-  document.title = "Sign in · Pearl Energy";
+  document.title = SURFACE === "mobile" ? "Sign in · Pearl EOS" : "Sign in · Pearl Energy";
+  const mobile = SURFACE === "mobile", accounts = USERS.filter(u => u.active !== false && SURFACE_ROLES[SURFACE].includes(u.role)).slice(0, 6);
   const prevEmail = $("#siEmail")?.value || "";
   $("#app").innerHTML = `<div class="signin">
     <section class="brandpanel">${RINGS}
       <div class="logo"><span class="mk">${LOGO}</span>Pearl Energy</div>
-      <h1>Your sites' end of shift, checked every day.</h1>
-      <p>Staff capture the shift receipts and submit the EOS report from their phone. Business owners review discrepancies, match bank settlements and see how each site is trading.</p>
+      ${mobile ? `<h1>End of shift, from your phone.</h1>
+      <p>Photograph the shift receipts, type the EOS report and fix any differences before you submit.</p>` : `<h1>Your sites' end of shift, checked every day.</h1>
+      <p>Staff capture the shift receipts and submit the EOS report from their phone. Business owners review discrepancies, match bank settlements and see how each site is trading.</p>`}
       <div class="steps-demo"><b>Demo in four steps</b><ol>
         <li>Sign in as <b>Truganina staff</b>, capture the sample receipts and submit the EOS report for Thu 26/11/26.</li>
         <li>Sign out and sign in as the <b>business owner</b>.</li>
@@ -41,16 +43,17 @@ function renderSignIn(err) {
       <div class="foot">Pearl Energy · Authorised users only · Proof of concept by PQT</div>
     </section>
     <section class="formpanel"><form class="signform" id="signForm" novalidate>
-      <div class="stack" style="gap:4px"><h2>Sign in</h2><p class="small muted" style="margin:0">Use your work email.</p></div>
+      <div class="stack" style="gap:4px"><h2>Sign in</h2><p class="small muted" style="margin:0">${mobile ? "Site staff app. Use your work email." : "Use your work email."}</p></div>
       ${err ? `<div class="banner bad" role="alert">${ICON.warn}<div><b>${esc(err.title)}</b><div class="small">${esc(err.body)}</div></div></div>` : ""}
       <label class="lbl">Email<input class="field" id="siEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@company.com" value="${esc(err?.email ?? prevEmail)}" ${err?.field === "email" ? 'aria-invalid="true" aria-describedby="siEmailErr"' : ""}>${err?.field === "email" ? `<span class="err" id="siEmailErr">${esc(err.msg)}</span>` : ""}</label>
       <label class="lbl">Password<span class="pw"><input class="field" id="siPw" type="password" autocomplete="current-password" placeholder="Demo: any password" ${err?.field === "pw" ? 'aria-invalid="true" aria-describedby="siPwErr"' : ""}><button type="button" class="iconbtn" data-act="pwToggle" aria-label="Show password" aria-pressed="false">${ICON.eye}</button></span>${err?.field === "pw" ? `<span class="err" id="siPwErr">${esc(err.msg)}</span>` : ""}</label>
       <button class="btn primary block" type="submit" id="siGo">Sign in</button>
       <button type="button" class="btn ghost sm" style="align-self:flex-start;padding-left:0" data-act="forgot">Forgot password?</button>
       <div class="demoacc"><span class="eyebrow">Prototype only · demo accounts</span>
-        ${USERS.filter(u => u.active !== false).slice(0, 6).map(u => `<button type="button" data-act="demoAcc" data-id="${u.id}"><span class="ini">${esc(u.initials)}</span><span class="grow stack" style="gap:0"><b class="small">${esc(u.name)}</b><span class="small muted">${esc(ROLE_LABEL[u.role])} · ${esc(u.sites.map(c => SITES[c].name).join(", "))}</span></span></button>`).join("")}
+        ${accounts.map(u => `<button type="button" data-act="demoAcc" data-id="${u.id}"><span class="ini">${esc(u.initials)}</span><span class="grow stack" style="gap:0"><b class="small">${esc(u.name)}</b><span class="small muted">${esc(ROLE_LABEL[u.role])} · ${esc(u.sites.map(c => SITES[c].name).join(", "))}</span></span></button>`).join("")}
         <span class="small muted">No real accounts exist. Don't type a real password: any password works for these demo emails, and nothing you type is sent anywhere.</span>
       </div>
+      <div class="otherside small">${mobile ? `Business owner or administrator? <a href="${LINKS.web}">Open the website</a>` : `Site staff? <a href="${LINKS.mobile}">Get the phone app</a>`}</div>
     </form></section></div>`;
   $("#signForm").addEventListener("submit", ev => { ev.preventDefault(); doSignIn(); });
 }
@@ -64,6 +67,7 @@ function doSignIn() {
   const b = $("#siGo"); b.disabled = true; b.innerHTML = `<span class="spin"></span> Signing in…`;
   setTimeout(() => {
     if (!u) { renderSignIn({ title:"Email or password is incorrect", body:"Check them and try again. In this demo, use one of the demo accounts below.", email }); return; }
+    if (!SURFACE_ROLES[SURFACE].includes(u.role)) { renderSignIn({ title:"This app is for site staff", body:`${ROLE_LABEL[u.role]}s use the website. Use the link below.`, email }); return; }
     if (suspended) { renderSignIn({ title:"This account is suspended", body:"Ask your administrator to restore access.", email }); return; }
     setSession(u); toast(`Signed in as ${u.name}`);
   }, 600);
@@ -133,6 +137,7 @@ function latestReports() {
 
 function render() {
   if (!state.user) { renderSignIn(); return; }
+  if (!SURFACE_ROLES[SURFACE].includes(state.role)) { renderWrongSurface(); return; }
   if (!$(".shell")) buildShell();
   document.body.dataset.role = state.role;
   renderChrome();
@@ -155,6 +160,13 @@ function render() {
   else if (r === "settings") v.innerHTML = viewSettings();
   if (typeof netBar === "function") v.insertAdjacentHTML("afterbegin", netBar() + updateBar());
   if (v.querySelector("dd[data-uid],[data-uid-name]")) hydrateNames();
+}
+// Signed in on the website, then opened the staff app on the same device (they share the session)
+function renderWrongSurface() {
+  document.body.dataset.role = "";
+  $("#app").innerHTML = `<div class="signin"><section class="formpanel"><div class="signform"><div class="logo" style="color:var(--ink)"><span class="mk">${LOGO}</span>Pearl Energy</div>
+    <h2>This app is for site staff</h2><p class="small" style="margin:0">You're signed in as <b>${esc(state.user.name)}</b> (${esc(ROLE_LABEL[state.role])}). Reviews, bank matching, analytics and settings are on the website.</p>
+    <a class="btn primary block" href="${LINKS.web}">Open the website</a><button class="btn block" data-act="signOutGo">Sign out and sign in as staff</button></div></section></div>`;
 }
 function viewDenied(r) {
   return `<div class="empty" style="margin-top:40px">${ICON.warn}<div><b>You don't have access to this page</b></div><div class="small">Your role (${esc(ROLE_LABEL[state.role])}) doesn't include ${esc(ROUTES[r]?.label || "this page")}.</div><button class="btn primary" data-act="go" data-v="${HOME[state.role]}">Go to ${esc(ROUTES[HOME[state.role]].label)}</button></div>`;

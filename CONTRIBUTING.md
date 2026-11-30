@@ -41,7 +41,8 @@ The code follows clean architecture (see [docs/architecture.md](docs/architectur
 | `app/js/ui/demo.js` | UI | Synthetic November history and sample bank statements |
 | `app/js/ui/app.js` | UI | Composition root (plugs the store into the use-case ports), event wiring, start-up. Loaded last |
 | `app/css/app.css` | UI | All styles. Brand colours are tokens at the top, for both light and dark themes |
-| `app/sw.js`, `app/manifest.webmanifest` | Installed app | Offline cache list and app details. Add every new script to `SHELL` in `sw.js` (a test checks) |
+| `app/index.html` | Website | The website page (owners, administrators; staff can use it too) |
+| `mobile/index.html`, `mobile/sw.js`, `mobile/manifest.webmanifest` | Phone app | The staff app page (sets `data-surface="mobile"`), offline cache list and app details. A new script goes in **both** `index.html` files and in `SHELL` in `mobile/sw.js` (tests check) |
 | `tests/core.spec.js` | Tests | Rule tests, run in Node and in the browser |
 
 The files load as plain scripts in the order in `app/index.html` (inner layers first), and they share globals.

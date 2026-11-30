@@ -28,7 +28,7 @@ jobs:
       - name: Stamp the build
         run: |
           printf '{ "version": "%s", "commit": "%s", "built_at": "%s" }\n' "$(sed -n 's/^const APP_VERSION = "\([^"]*\)".*/\1/p' app/js/config.js)" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > app/version.json
-          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" app/sw.js
+          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" mobile/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}app/
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

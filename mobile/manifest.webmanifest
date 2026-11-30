@@ -1,0 +1,23 @@
+{
+  "name": "Pearl EOS · Staff app",
+  "short_name": "Pearl EOS",
+  "description": "Site staff: capture shift receipts and submit the End of Shift report. Pearl Energy proof of concept, demo data only.",
+  "id": "./",
+  "start_url": "./?source=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1B33",
+  "theme_color": "#0B1B33",
+  "lang": "en-AU",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    { "src": "../app/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../app/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../app/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Capture receipts", "short_name": "Capture", "url": "./?go=capture", "icons": [{ "src": "../app/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "EOS report", "short_name": "EOS report", "url": "./?go=eos", "icons": [{ "src": "../app/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

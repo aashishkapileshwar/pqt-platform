@@ -15,7 +15,7 @@ async function useSample(id) {
   closeSheet(); toast("Loading sample photo…");
   const c = state.capture; c.photos = []; c.type = sm.type; c.pos = sm.pos;
   try {
-    const blobs = await Promise.all(sm.files.map(async f => { const b = await (await fetch(f)).blob(); return new File([b], f.split("/").pop(), { type: b.type || "image/jpeg" }); }));
+    const blobs = await Promise.all(sm.files.map(async f => { const b = await (await fetch(ASSET_BASE + f)).blob(); return new File([b], f.split("/").pop(), { type: b.type || "image/jpeg" }); }));
     await addFiles(blobs, "sample", sm.id);
   } catch { toast("The sample photo could not be loaded."); }
 }
