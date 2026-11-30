@@ -47,6 +47,7 @@ It opens full screen, works without a signal (records stay on the phone in this 
 | `.github/workflows/` | CI on every pull request, deploy to Pages, weekly DORA report |
 | `tools/serve.py` | Local server with caching off |
 | `tools/check_public.py` | Fails if anything sensitive (ABN, address, email, names) is about to be published |
+| `tools/stamp_build.py` | Run by the deploy: stamps the commit on script links, the build number and the offline cache |
 | `tools/dora_metrics.py` | Deployment frequency, lead time, change failure rate and time to restore from git history |
 
 ## Run it locally

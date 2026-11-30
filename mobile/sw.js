@@ -33,7 +33,8 @@ self.addEventListener("fetch", e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(req);
+      // Pages and screens always check with the server first, so an update is never hidden by the browser's cache
+      const res = await fetch(req, req.mode === "navigate" || url.origin === location.origin ? { cache:"no-cache" } : undefined);
       if (res.ok && (res.type === "basic" || res.type === "cors")) cache.put(req, res.clone());
       return res;
     } catch {

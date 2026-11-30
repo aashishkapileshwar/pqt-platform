@@ -81,6 +81,6 @@ Not inside Claude: the artifact sandbox has no service worker, so install is off
 Why not a native app first: see [ADR 0003](adr/0003-installable-web-app.md). Why two front ends: [ADR 0006](adr/0006-two-front-ends.md).
 
 ## Hosting
-- **GitHub Pages**: data stays in each browser. Deployed by `.github/workflows/deploy.yml` after the tests pass.
+- **GitHub Pages**: data stays in each browser. Deployed by `.github/workflows/deploy.yml` after the tests pass. At deploy, `tools/stamp_build.py` adds `?v=<commit>` to every script and stylesheet link, so a browser never mixes files from two releases (Pages lets browsers reuse files for 10 minutes).
 - **Claude artifact**: shared database, AI reading and photo storage through `window.claude.use(...)`. Every capability may be missing; the code checks.
 - **Proposed production** (architecture v0.2): modular monolith on AWS Sydney. The core and use-case layers move across unchanged; new adapters replace `store.js`.

@@ -25,10 +25,8 @@ jobs:
         run: |
           python3 tools/check_public.py
           node tests/run-node.js
-      - name: Stamp the build
-        run: |
-          printf '{ "version": "%s", "commit": "%s", "built_at": "%s" }\n' "$(sed -n 's/^const APP_VERSION = "\([^"]*\)".*/\1/p' app/js/config.js)" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > app/version.json
-          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" mobile/sw.js
+      - name: Stamp the build (fresh files for every release; see tools/stamp_build.py)
+        run: python3 tools/stamp_build.py "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
