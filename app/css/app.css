@@ -265,7 +265,7 @@ html,body{margin:0}
 .shell{height:100vh;height:100dvh;display:grid;grid-template-rows:56px minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "tabs"}
 @supports (height:100dvh){.shell{height:100dvh}}
 .topbar{grid-area:top;background:var(--head);color:var(--head-ink);display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--head-line);min-width:0}
-.logo{display:flex;align-items:center;gap:9px;color:var(--head-ink);text-decoration:none;border:0;background:none;padding:0;font-weight:650;font-size:16.5px;letter-spacing:-.01em;white-space:nowrap}
+.logo{display:flex;align-items:center;gap:9px;color:var(--head-ink);text-decoration:none;border:0;background:none;padding:0;font-weight:700;font-size:19px;letter-spacing:-.01em;white-space:nowrap}
 .logo .mk{width:30px;height:30px;border-radius:8px;background:var(--mark);display:grid;place-items:center;color:#fff;flex:none}
 .logo .mk svg{width:18px;height:18px}
 .topbar .mod{color:var(--head-ink-2);font-size:13.5px;padding-left:10px;border-left:1px solid var(--head-line);white-space:nowrap}
@@ -364,9 +364,9 @@ body[data-wide="1"] main#view{--maxw:1200px}
 /* ───── Sign-in ───── */
 .signin{min-height:100vh;display:grid;grid-template-columns:1fr;background:var(--bg)}
 .brandpanel{background:linear-gradient(155deg,var(--brand-a),var(--brand-b));color:#fff;padding:22px 20px;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px}
-.brandpanel .logo{font-size:19px}
-.brandpanel .logo .mk{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);width:40px;height:40px;border-radius:10px}
-.brandpanel .logo .mk svg{width:22px;height:22px}
+.brandpanel .logo{font-size:26px;gap:12px;letter-spacing:-.015em}
+.brandpanel .logo .mk{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);width:46px;height:46px;border-radius:12px}
+.brandpanel .logo .mk svg{width:26px;height:26px}
 .brandpanel h1{font-size:26px;line-height:1.15;color:#fff;max-width:18ch;font-weight:650}
 .brandpanel p{margin:0;color:#C9D5E8;max-width:42ch}
 .brandpanel .rings{position:absolute;right:-140px;bottom:-160px;width:420px;height:420px;opacity:.12;pointer-events:none}
@@ -517,3 +517,11 @@ html[data-surface="mobile"] .brandpanel h1{font-size:26px}
 html[data-surface="mobile"] .brandpanel .steps-demo{display:none}
 html[data-surface="mobile"] .formpanel{align-items:flex-start;padding:24px 16px 40px}
 @media (display-mode:standalone){html[data-surface="mobile"] .shell{grid-template-rows:calc(56px + env(safe-area-inset-top)) minmax(0,1fr) auto}}
+
+/* Sign-in: platform features in place of the demo steps */
+.brandpanel .features{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;color:#DCE5F2;font-size:15px;max-width:44ch}
+.brandpanel .features li{display:flex;gap:10px;align-items:flex-start}
+.brandpanel .features svg{width:18px;height:18px;flex:none;margin-top:2px;padding:3px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;box-sizing:content-box}
+.brandpanel .more{color:#A9B8CF;font-size:14px}
+@media (max-width:759px){html:not([data-surface="mobile"]) .brandpanel .features li:nth-child(n+3),.brandpanel .more{display:none}}
+@media (min-width:760px){.brandpanel .logo{font-size:32px}.brandpanel .logo .mk{width:54px;height:54px}.brandpanel .logo .mk svg{width:30px;height:30px}.brandpanel .features{font-size:16px;gap:12px}}
