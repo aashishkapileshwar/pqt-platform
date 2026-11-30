@@ -118,4 +118,4 @@ I tested the full flow locally at 375px: capture, check, fix, submit, owner revi
   - `assets` (upload: interact)
 - `samples/`: the photos (POS 1 and 2 tapes, paid-out slip, handwritten EOS form) and `extractions.json`, the pre-read results used when AI reading isn't available. The operator name is redacted.
 - `archive/`: v0.1 app and README, and the fuel worksheet and NAB sample images.
-- Run locally: `.claude/launch.json` → `shiftclose-poc` (port 8765). Wrap the page in a doctype and viewport meta to avoid quirks mode.
+- Run locally: `.claude/launch.json` → `shiftclose-poc` (port 8765). Wrap the page in a doctype and viewport meta to avoid quirks mode
