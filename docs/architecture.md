@@ -1,6 +1,6 @@
-# Architecture (v0.6)
+# Architecture (v0.7)
 
-One app for three roles (site staff, business owner, administrator). It runs in a desktop browser, in a phone browser, and as an installed app on staff phones. It's plain HTML, CSS and JavaScript with no build step. Decisions are recorded in [docs/adr/](adr/).
+One system for three roles (site staff, business owner, administrator) with **two front ends** over the same code: a website for owners and administrators (`app/`) and an installable phone app for staff (`mobile/`). It's plain HTML, CSS and JavaScript with no build step. Decisions are recorded in [docs/adr/](adr/).
 
 ## Clean architecture: four layers
 Code is split by how likely it is to change. The dependency rule: **code depends only on layers further in**. Business rules know nothing about screens, storage or Claude.
@@ -65,14 +65,20 @@ Thresholds (till tolerance per site, bank variance band, settlement windows), si
 
 Each submitted EOS report records the `settings_version` and `till_tolerance` its check used. POS columns, grades and payment rows are templates from the paper EOS reports and stay in code.
 
-## Mobile app
-Staff use the same app installed on their phone (a progressive web app):
-- `app/manifest.webmanifest`: name, icons, full-screen display, shortcuts to Capture and EOS report.
-- `app/sw.js`: network first, cache as fallback, so the app opens with no signal and staff always get the latest version when online. A test fails if a script isn't in its cache list.
-- `adapters/pwa.js`: install button (Android, Windows, macOS), Add to Home Screen steps (iPhone), offline banner, "new version ready" prompt, build number in Settings.
-- Not inside Claude: the artifact sandbox has no service worker, so install is offered only on the published site.
+## Two front ends
+| | Website `app/` | Staff phone app `mobile/` |
+|---|---|---|
+| Who | Owners and administrators (staff can use it from a back-office computer) | Site staff only |
+| Layout | Sidebar on desktop, icon rail on tablet, bottom tabs on a phone | Phone layout at every width: bottom tabs, one column |
+| Install | Not installable | Installable (manifest, icons, shortcuts to Capture and EOS report) |
+| Offline | Offline banner only | Opens with no signal (service worker, network first) |
+| Sign-in | All demo accounts | Staff accounts; an owner or admin is pointed to the website |
 
-Why not a native app first: see [ADR 0003](adr/0003-installable-web-app.md).
+Both pages load the same scripts from `app/js/` in the same order (a test checks). `mobile/index.html` sets `<html data-surface="mobile">`; `config.js` reads it into `SURFACE`, which the shell and `adapters/pwa.js` use. The home page (`index.html` at the root) links to both. On GitHub Pages both share the same origin, so they share the browser's records and sign-in on one device.
+
+Not inside Claude: the artifact sandbox has no service worker, so install is offered only on the published site.
+
+Why not a native app first: see [ADR 0003](adr/0003-installable-web-app.md). Why two front ends: [ADR 0006](adr/0006-two-front-ends.md).
 
 ## Hosting
 - **GitHub Pages**: data stays in each browser. Deployed by `.github/workflows/deploy.yml` after the tests pass.

@@ -1,3 +1,71 @@
 <!doctype html>
-<html lang="en-AU"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0; url=app/"><title>Pearl Energy · End of Shift</title></head>
-<body><p><a href="app/">Open the End of Shift app</a></p></body></html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0B1B33">
+<title>Pearl Energy · End of Shift</title>
+<link rel="icon" href="app/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root{--bg:#F4F6FA;--surface:#fff;--ink:#101828;--ink-2:#475467;--line:#DCE2EA;--accent:#1F5BD8;--accent-soft:#EAF1FD;--head:#0B1B33}
+  @media (prefers-color-scheme:dark){:root{--bg:#0A1220;--surface:#111C2E;--ink:#E7ECF3;--ink-2:#A9B6C8;--line:#22324A;--accent:#5B8DEF;--accent-soft:#16284A}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  header{background:linear-gradient(155deg,#0B1B33,#13305F);color:#fff;padding:28px 16px 34px}
+  .wrap{max-width:960px;margin:0 auto}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+  .logo img{width:36px;height:36px;border-radius:9px}
+  h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:22px 0 8px;font-weight:650;max-width:22ch}
+  header p{margin:0;color:#C9D5E8;max-width:60ch}
+  main{padding:24px 16px 40px}
+  .grid{display:grid;gap:16px;grid-template-columns:1fr}
+  @media (min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+  .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--ink-2)}
+  h2{margin:0;font-size:21px}
+  ul{margin:0;padding-left:18px;color:var(--ink-2);font-size:14.5px}
+  .btn{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none;margin-top:auto}
+  .btn:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+  .how{font-size:13.5px;color:var(--ink-2);background:var(--accent-soft);border-radius:10px;padding:10px 12px}
+  footer{font-size:12.5px;color:var(--ink-2);margin-top:22px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo"><img src="app/icons/icon-192.png" alt="">Pearl Energy</div>
+  <h1>End of shift, checked every day.</h1>
+  <p>One system with two front ends: a website for business owners and administrators, and a phone app for site staff. Both use the same rules and records.</p>
+</div></header>
+<main><div class="wrap">
+  <div class="grid">
+    <section class="card">
+      <span class="eyebrow">Website · desktop or laptop</span>
+      <h2>Owners and administrators</h2>
+      <ul>
+        <li>Review flagged End of Shift reports</li>
+        <li>Upload the bank statement (CSV) and match settlements</li>
+        <li>Reports, calendar and analytics</li>
+        <li>Administrators: sites, rules, users and the change log</li>
+      </ul>
+      <a class="btn" href="app/">Open the website</a>
+    </section>
+    <section class="card">
+      <span class="eyebrow">Phone app · Android and iPhone</span>
+      <h2>Site staff</h2>
+      <ul>
+        <li>Photograph the shift receipts</li>
+        <li>Type the EOS report and fix differences before submitting</li>
+        <li>Installs to the home screen and works without a signal</li>
+      </ul>
+      <div class="how"><b>Install:</b> open this link on the phone. Android: tap <b>Install app</b>. iPhone (Safari): <b>Share</b> → <b>Add to Home Screen</b>.</div>
+      <a class="btn" href="mobile/">Open the phone app</a>
+    </section>
+  </div>
+  <footer>Proof of concept with demo accounts and synthetic data. Read only: nothing is written to the POS, bank or accounting system.</footer>
+</div></main>
+</body>
+</html>

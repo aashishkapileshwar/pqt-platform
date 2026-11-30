@@ -217,7 +217,7 @@ async function runExtraction(rec) {
     } catch (e) { err = e; result = null; }
   }
   if (!result && rec.sample_id && err?.code !== "cancelled") {
-    try { const all = await (await fetch("samples/extractions.json")).json(); result = all[rec.sample_id]; engine = "Pre-read sample result (AI reading not available in this view)"; } catch {}
+    try { const all = await (await fetch(ASSET_BASE + "samples/extractions.json")).json(); result = all[rec.sample_id]; engine = "Pre-read sample result (AI reading not available in this view)"; } catch {}
   }
   clearInterval(readTimer); readCtl = null;
   const doneAt = new Date().toISOString();

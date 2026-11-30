@@ -12,7 +12,13 @@ const SITES = {
 const PAY_KEY = { "EFTPOS":"tender_eftpos", "Manual EFTPOS":"tender_manual_eftpos", "AMEX":"tender_amex", "Mobil Card":"tender_mobil_card",
   "Motor Pass":"tender_motor_pass", "Fleet Card":"tender_fleet_card", "Accounts":"tender_account", "Paid In":"paid_in", "Paid Out":"paid_out", "Safe Drop":"safe_drop" };
 const DEFAULT_TILL_TOLERANCE = 5.00; // proposed till tolerance in AUD; the administrator sets it per site (Rules)
-const APP_VERSION = "0.6"; // the deploy workflow stamps this with the commit into version.json
+const APP_VERSION = "0.7"; // the deploy workflow stamps this with the commit into version.json
+/* Two front ends share this code: the website (app/index.html) and the staff phone app (mobile/index.html,
+   which sets <html data-surface="mobile">). The phone app is for site staff only; owners and administrators use the website. */
+const SURFACE = document.documentElement.dataset.surface === "mobile" ? "mobile" : "web";
+const ASSET_BASE = SURFACE === "mobile" ? "../app/" : ""; // samples and version.json live with the website
+const SURFACE_ROLES = { web:["staff","owner","admin"], mobile:["staff"] };
+const LINKS = { web: SURFACE === "mobile" ? "../app/" : "./", mobile: SURFACE === "mobile" ? "./" : "../mobile/" };
 const DEMO = { site:"TRU", date:"2026-11-26" };
 
 const MATCH_TOL = 0.005; // staff entries must match the receipt to the cent
