@@ -17,8 +17,13 @@
   body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
   header{background:linear-gradient(155deg,#0B1B33,#13305F);color:#fff;padding:28px 16px 34px}
   .wrap{max-width:960px;margin:0 auto}
-  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
-  .logo img{width:36px;height:36px;border-radius:9px}
+  .logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:clamp(26px,4vw,32px);letter-spacing:-.015em}
+  .logo img{width:48px;height:48px;border-radius:12px}
+  .features{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px;color:#DCE5F2;font-size:15.5px;max-width:640px}
+  @media (min-width:760px){.features{grid-template-columns:1fr 1fr;column-gap:28px}}
+  .features li{display:flex;gap:10px;align-items:flex-start}
+  .features li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+  .more{margin-top:14px!important;color:#A9B8CF!important;font-size:14.5px}
   h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:22px 0 8px;font-weight:650;max-width:22ch}
   header p{margin:0;color:#C9D5E8;max-width:60ch}
   main{padding:24px 16px 40px}
@@ -37,8 +42,14 @@
 <body>
 <header><div class="wrap">
   <div class="logo"><img src="app/icons/icon-192.png" alt="">Pearl Energy</div>
-  <h1>End of shift, checked every day.</h1>
-  <p>One system with two front ends: a website for business owners and administrators, and a phone app for site staff. Both use the same rules and records.</p>
+  <h1>Every dollar. Every litre. Accounted for.</h1>
+  <ul class="features">
+    <li>Shift receipts photographed and read in seconds</li>
+    <li>Every figure checked against the receipts before it's submitted</li>
+    <li>Card and cash settlements matched to the bank statement</li>
+    <li>A full history of every change, at every site</li>
+  </ul>
+  <p class="more">Plus multi-site reports, analytics and role-based access. A website for owners and administrators, and a phone app for site staff.</p>
 </div></header>
 <main><div class="wrap">
   <div class="grid">

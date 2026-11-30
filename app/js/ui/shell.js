@@ -32,14 +32,11 @@ function renderSignIn(err) {
   $("#app").innerHTML = `<div class="signin">
     <section class="brandpanel">${RINGS}
       <div class="logo"><span class="mk">${LOGO}</span>Pearl Energy</div>
-      ${mobile ? `<h1>End of shift, from your phone.</h1>
-      <p>Photograph the shift receipts, type the EOS report and fix any differences before you submit.</p>` : `<h1>Your sites' end of shift, checked every day.</h1>
-      <p>Staff capture the shift receipts and submit the EOS report from their phone. Business owners review discrepancies, match bank settlements and see how each site is trading.</p>`}
-      <div class="steps-demo"><b>Demo in four steps</b><ol>
-        <li>Sign in as <b>Truganina staff</b>, capture the sample receipts and submit the EOS report for Thu 26/11/26.</li>
-        <li>Sign out and sign in as the <b>business owner</b>.</li>
-        <li>Review the flagged report, then go to <b>Bank</b> and load the sample statement.</li>
-        <li>Open <b>Analytics</b>. Load the synthetic November history if the charts are empty.</li></ol></div>
+      ${mobile ? `<h1>Close your shift in minutes.</h1>
+      <ul class="features">${["Snap your receipts and the figures are read for you", "Typing mistakes caught before you submit", "Works on any phone, even without a signal"].map(f => `<li>${ICON.check}<span>${f}</span></li>`).join("")}</ul>`
+      : `<h1>Every dollar. Every litre. Accounted for.</h1>
+      <ul class="features">${["Shift receipts photographed and read in seconds", "Every figure checked against the receipts before it's submitted", "Card and cash settlements matched to the bank statement", "A full history of every change, at every site"].map(f => `<li>${ICON.check}<span>${f}</span></li>`).join("")}</ul>
+      <p class="more">Plus multi-site reports, analytics and role-based access.</p>`}
       <div class="foot">Pearl Energy · Authorised users only · Proof of concept by PQT</div>
     </section>
     <section class="formpanel"><form class="signform" id="signForm" novalidate>
