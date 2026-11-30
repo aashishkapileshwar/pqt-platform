@@ -152,6 +152,39 @@ function spec(t, C) {
     ok(cur.sites.WWA); eq(cur.bank.windows.cash, [0, 4]); eq(cur.version, 3);
   });
 
+  /* ── Locks and change history ── */
+  const rpt = (id, status, extra = {}) => ({ id, site:"TRU", business_date:"2026-11-26", status, ...extra });
+  t.test("lock: a submitted report can't be saved again, amended or replaced", () => {
+    const stored = [rpt("E1", "FLAGGED")];
+    t.throws(() => C.assertCanSaveEos(stored, rpt("E1", "DRAFT")), "locked");
+    t.throws(() => C.assertCanSaveEos(stored, rpt("E2", "DRAFT")), "locked");
+    t.throws(() => C.assertCanSaveEos([], rpt("E3", "DRAFT", { revision:2 })), "locked");
+    C.assertCanSaveEos([rpt("E1", "DRAFT")], rpt("E1", "SUBMITTED")); // a draft can still be submitted
+    ok(C.dayLocked(stored, "TRU", "2026-11-26")); ok(!C.dayLocked(stored, "WWA", "2026-11-26")); ok(!C.dayLocked([rpt("E1", "DRAFT")], "TRU", "2026-11-26"));
+  });
+  t.test("lock: no receipt changes once the day is submitted or the receipt is confirmed", () => {
+    const rec = { id:"R1", site:"TRU", business_date:"2026-11-26", status:"READ", key_fields_confirmed:{ amount:210 } };
+    t.throws(() => C.assertCanSaveReceipt([rpt("E1", "SUBMITTED")], [], rec), "locked");
+    C.assertCanSaveReceipt([rpt("E1", "DRAFT")], [], rec);
+    const conf = { ...rec, status:"CONFIRMED" };
+    t.throws(() => C.assertCanSaveReceipt([], [conf], { ...conf, key_fields_confirmed:{ amount:21 } }), "locked");
+  });
+  t.test("history: changed figures are recorded, first entries are not", () => {
+    const site = { grades:["ULP 91"], payments:["EFTPOS"], columns:["POS 1"] };
+    const e = { sales:{ total:100 }, litres:{}, pay:{ EFTPOS:{ "POS 1":null } }, reasons:{} };
+    const before = C.eosValues(site, e);
+    e.sales.total = 110; e.pay.EFTPOS["POS 1"] = 50;
+    const ch = C.auditChanges(before, C.eosValues(site, e), { actor:{ id:"u1", name:"Staff" }, at, phase:"after_check" });
+    eq(ch.length, 1); eq([ch[0].field, ch[0].label, ch[0].from, ch[0].to, ch[0].by, ch[0].phase], ["sales|total", "Total sale", 100, 110, "u1", "after_check"]);
+    eq(C.auditChanges({ "pay|EFTPOS|POS 1":50 }, { "pay|EFTPOS|POS 1":null }, { at })[0].to, null); // clearing a figure counts
+    eq(C.auditLabel("pay|Manual EFTPOS|POS 2"), "Manual EFTPOS · POS 2");
+    const sum = C.auditSummary([...ch, C.auditEvent("check", "", { at })]); eq([sum.edits, sum.afterCheck, sum.checks], [1, 1, 1]);
+  });
+  t.test("history: receipt figures changed from the AI reading", () => {
+    const ch = C.receiptChanges({ amount:"210.00", description:"Hot food", receipt_no:null }, { amount:21, description:"Hot food", receipt_no:"#1" }, { actor:{ id:"u1" }, at });
+    eq(ch.map(c => [c.field, c.from, c.to]), [["amount", "210.00", 21]]);
+  });
+
   /* ── Reading accuracy ── */
   t.test("accuracy: counts fields the staff corrected", () => {
     const a = C.readingAccuracy([

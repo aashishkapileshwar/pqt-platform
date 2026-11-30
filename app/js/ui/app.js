@@ -38,7 +38,7 @@ Object.assign(ACT, {
       <div class="btnrow">${userSites().includes(DEMO.site) ? `<button class="btn" data-act="demoKeep">Demo day (Truganina 26/11/26)</button>` : ""}<button class="btn primary" data-act="ctxGo">Apply</button></div>`),
   ctxGo: () => { const d = $("#ctxDate").value || state.date; closeSheet(); setCtx(state.site, d); },
   demoKeep: () => { closeSheet(); if (!userSites().includes(DEMO.site)) return; setCtx(DEMO.site, DEMO.date); toast("Truganina VIC · Thu 26/11/26"); },
-  captureFor: t => { resetCapture(); state.capture.type = t.dataset.type; state.capture.pos = t.dataset.pos || ""; state.route = "capture"; state.detailId = null; render(); scrollTop(); },
+  captureFor: t => { if (UC.dayLocked(state.site, state.date)) return toast("This day's EOS report is submitted. Receipts can't be added."); resetCapture(); state.capture.type = t.dataset.type; state.capture.pos = t.dataset.pos || ""; state.route = "capture"; state.detailId = null; render(); scrollTop(); },
   type: t => { const c = state.capture; c.type = t.dataset.type; const dt = DOC_TYPES[c.type]; if (!dt.needsPos && !dt.posOptional) c.pos = ""; render(); },
   samples: () => openSheet(`<h2>Sample photos</h2><p class="small muted" style="margin:0">Truganina VIC workshop photos. The paid-out slip is from 25/11/26.</p>
       ${SAMPLES.map(s => `<button class="sample" data-act="useSample" data-id="${s.id}"><img src="${esc(s.files[0])}" alt=""><span class="grow stack" style="gap:2px"><b>${esc(s.label)}</b><span class="small muted">${esc(s.sub)}</span></span></button>`).join("")}
@@ -50,7 +50,7 @@ Object.assign(ACT, {
   dupOk: () => { closeSheet(); state.capture.dupOk = true; return startRead(); },
   stopRead: () => { readCtl?.abort(); },
   retryRead: () => { const c = state.capture, f = state.receipts.find(x => x.id === c.recordId), r = f ? mutable(f) : null; if (r) { c.progress = { now:"read", done:["save"], id:r.id, savedAt: fmtStamp(r.captured_at, SITES[r.site].tz), secs:0 }; render(); runExtraction(r); } },
-  toReview: async () => { const c = state.capture, f = state.receipts.find(x => x.id === c.recordId), r = f ? mutable(f) : null; if (r) { r.status = "MANUAL"; r.document_type = r.document_type || c.type; r.key_fields_confirmed = r.key_fields_confirmed || {}; await Store.put("receipts", r).catch(() => {}); } c.stage = "review"; render(); },
+  toReview: async () => { const c = state.capture, f = state.receipts.find(x => x.id === c.recordId), r = f ? mutable(f) : null; if (r) { r.status = "MANUAL"; r.document_type = r.document_type || c.type; r.key_fields_confirmed = r.key_fields_confirmed || {}; await UC.saveReceipt(r).catch(e => toast(e?.message || "Could not save")); } c.stage = "review"; render(); },
   confirm: t => confirmReceipt(t.dataset.id),
   captureNext: () => { resetCapture(); state.route = "capture"; render(); scrollTop(); },
   openRec: t => { closeSheet(); state.detailScroll = $("#view").scrollTop; state.detailId = t.dataset.id; render(); scrollTop(); },
@@ -64,9 +64,7 @@ Object.assign(ACT, {
   submitEos: () => openSubmit(),
   doSubmit: () => doSubmit(),
   backToPick: () => { state.capture.stage = "pick"; state.capture.progress = null; render(); },
-  zeroBlanks: () => { const e = state.eos, s = site(); let n = 0; s.payments.forEach(p => s.columns.forEach(col => { if (!isNum(e.pay[p][col])) { e.pay[p][col] = 0; n++; } })); state.eosDirty = true; saveDraftLocal(); closeSheet(); render(); toast(`Entered 0 in ${n} payment cells`); return openSubmit(); },
-  amend: () => { const e = state.eos; e.history = [...(e.history || []), { revision: e.revision || 1, status: e.status, submitted_at: e.submitted_at, total: e.computed?.total ?? null, variance: e.computed?.variance ?? null, flags: e.discrepancies?.length ?? null, review: e.review || null }];
-    e.status = "DRAFT"; e.revision = (e.revision || 1) + 1; e.submitted_at = null; e.discrepancies = null; e.owner_review = null; e.review = null; e.checks_run = 0; e.first_check = null; state.eosDirty = true; state.eosStage = "form"; saveDraftLocal(); render(); toast(`Amending · revision ${e.revision}`); }
+  zeroBlanks: () => { const e = state.eos, s = site(); let n = 0; s.payments.forEach(p => s.columns.forEach(col => { if (!isNum(e.pay[p][col])) { e.pay[p][col] = 0; n++; } })); eosEvent("zero_blanks", `0 entered in ${n} blank payment cells`); state.eosDirty = true; saveDraftLocal(); closeSheet(); render(); toast(`Entered 0 in ${n} payment cells`); return openSubmit(); }
 });
 
 /* ───────────── Clear data (Settings → Clear data) ───────────── */
@@ -113,6 +111,7 @@ document.addEventListener("change", ev => {
   const t = ev.target;
   if (t.id === "fileCam" || t.id === "fileLib") { const files = [...t.files]; t.value = ""; if (state.capture.stage !== "pick") resetCapture(true); addFiles(files, t.id === "fileCam" ? "camera" : "library"); return; }
   if (t.id === "posSel") { state.capture.pos = t.value; return; }
+  if ((t.dataset.eos || t.dataset.reason) && state.eos) { eosAudit("edit"); saveDraftLocal(); } // a changed figure goes into the history
   const h = CHANGE[t.id] || CHANGE[t.dataset.change]; if (h) h(t, ev);
 });
 document.addEventListener("input", ev => {

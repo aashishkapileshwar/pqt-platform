@@ -20,9 +20,21 @@ function ensureEos() {
   let e = ex ? JSON.parse(JSON.stringify(ex)) : null;
   if (!e) { try { const d = JSON.parse(localStorage.getItem("shiftclose2.draft." + key) || "null"); if (d) e = d; } catch {} }
   state.eos = upgradeEos(e || blankEos()); state.eosKey = key; state.eosDirty = false;
+  state.eosBase = eosValues(SITES[state.eos.site], state.eos); // starting point for the change history
   state.eosStage = state.eos.status === "DRAFT" ? "form" : "check";
   return state.eos;
 }
+/* ── Change history (rules in core/audit.js): changed figures, checks, saves and the submission ── */
+const auditActor = () => ({ id:state.user?.id || svc.uid || null, name:state.user?.name || "" });
+function eosAudit(action = "edit") {
+  const e = state.eos; if (!e || e.status !== "DRAFT") return 0;
+  const now = eosValues(SITES[e.site], e);
+  const ch = auditChanges(state.eosBase || {}, now, { actor:auditActor(), at:new Date().toISOString(), action, phase:e.checks_run ? "after_check" : "before_check" });
+  if (ch.length) e.audit = [...(e.audit || []), ...ch];
+  state.eosBase = now;
+  return ch.length;
+}
+function eosEvent(action, detail) { const e = state.eos; if (!e) return; eosAudit(); e.audit = [...(e.audit || []), auditEvent(action, detail, { actor:auditActor(), at:new Date().toISOString() })]; }
 function fld(path, v, opts = {}) {
   const locked = state.eos.status !== "DRAFT";
   if (isNum(v)) v = v.toFixed(2);
@@ -265,11 +277,13 @@ function viewSubmitted(e) {
       : e.discrepancies ? `<div class="banner ok">${ICON.check}<div>No flags: the entries matched the receipts.</div></div>` : ""}
     ${(() => { const rv = reviewStatus(e), last = e.review?.history?.slice(-1)[0] || (e.owner_review ? { note: e.owner_review.note, at: e.owner_review.at } : null);
       return rv && rv !== "OPEN" ? `<div class="banner ${rv === "APPROVED" ? "ok" : "info"}">${ICON.info}<div><b>Owner review: ${esc(REVIEW[rv].label)}</b>${last?.at ? ` · ${esc(fmtStamp(last.at, s.tz))}` : ""}${last?.note ? `<div class="small">${esc(last.note)}</div>` : ""}</div></div>` : ""; })()}
-    <div class="stickybar"><button class="btn" data-act="toForm">View entries</button><button class="btn" data-act="amend">Amend</button></div>`;
+    <div class="banner info">${ICON.info}<div><b>This report is final.</b> Submitted reports and this day's receipts can't be changed, so the business owner sees exactly what was submitted. If something is wrong, tell the business owner; they record it in their review.</div></div>
+    <div class="stickybar"><button class="btn" data-act="toForm">View entries</button></div>`;
 }
 function runCheck() {
   const e = state.eos; recalcEos();
   const c = compareEos(e), at = new Date().toISOString(), entry = { at, entry_diffs:c.entryDiffs.length, shift_issues:c.shiftIssues.length };
+  eosEvent("check", `${c.entryDiffs.length} entr${c.entryDiffs.length === 1 ? "y differs" : "ies differ"} from the receipts; ${c.shiftIssues.length} shift discrepanc${c.shiftIssues.length === 1 ? "y" : "ies"}`);
   e.checks_run = (e.checks_run || 0) + 1;
   if (!e.first_check) e.first_check = entry;
   e.check_log = [...(e.check_log || []), entry].slice(-20);
@@ -286,6 +300,7 @@ function demoFill() {
   s.columns.forEach(c => s.payments.forEach(p => { const v = DEMO_ENTRIES.pay[c]?.[p]; if (v !== undefined) e.pay[p][c] = v; }));
   Object.assign(e.sales, DEMO_ENTRIES.sales);
   s.grades.forEach(g => { if (DEMO_ENTRIES.litres[g] !== undefined) e.litres[g] = DEMO_ENTRIES.litres[g]; });
+  eosEvent("demo", "Demo entries typed in");
   state.eosDirty = true; saveDraftLocal(); render();
   toast("Demo entries typed in, including two typing errors");
 }
@@ -294,11 +309,14 @@ async function saveEos(status) {
   const e = state.eos, s = site(), now = new Date().toISOString();
   if (state.eosStage === "form") recalcEos(); else { const r = computeEos(e); e.computed = { ...(e.computed || {}), total:r.grand, variance:r.variance }; }
   if (!e.id) { e.id = newId("EOS", s.code, e.business_date); e.created_at = now; e.created_by = svc.uid || null; }
+  eosEvent(status === "DRAFT" ? "draft_saved" : "submitted", status === "DRAFT" ? "" : `${(e.discrepancies || []).length} item(s) flagged to the business owner`);
   e.updated_at = now; e.status = status;
   if (status !== "DRAFT") { e.submitted_at = now; e.submitted_by = svc.uid || state.user?.id || null; e.settings_version = SETTINGS.version; e.till_tolerance = tillTol(e.site); } // which rules the check used
-  try { await Store.put("eos_reports", JSON.parse(JSON.stringify(e))); state.eosDirty = false; try { localStorage.removeItem("shiftclose2.draft." + state.eosKey); } catch {}
+  try { await UC.saveEosReport(e); state.eosDirty = false; try { localStorage.removeItem("shiftclose2.draft." + state.eosKey); } catch {}
     toast(status === "DRAFT" ? `Draft saved · ${e.id}` : status === "FLAGGED" ? `Submitted · ${e.discrepancies.length} flagged to the owner` : `Submitted · ${e.id}`); }
-  catch (err) { toast(`Could not save (${err?.code || "error"}). Your entries are kept on this device.`); if (status !== "DRAFT") e.status = "DRAFT"; saveDraftLocal(); }
+  catch (err) {
+    if (err?.code === "locked") { toast(err.message); state.eos = null; state.eosDirty = false; try { localStorage.removeItem("shiftclose2.draft." + state.eosKey); } catch {} closeSheet(); render(); return; }
+    toast(`Could not save (${err?.code || "error"}). Your entries are kept on this device.`); if (status !== "DRAFT") { e.status = "DRAFT"; e.submitted_at = null; } saveDraftLocal(); }
   closeSheet(); if (status !== "DRAFT") state.eosStage = "check"; render(); if (status !== "DRAFT") $("#view").scrollTop = 0;
 }
 function openSubmit() {

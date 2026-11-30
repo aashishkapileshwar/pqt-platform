@@ -4,7 +4,7 @@ One system with two front ends that share the same rules and records:
 - a **website** for business owners and administrators, used in a desktop or laptop browser, and
 - a **phone app** for site staff, installed on Android or iPhone.
 
-- **Staff** photograph the shift receipts and type the end-of-shift (EOS) report. Every figure is compared with the receipts. Staff can fix their own typing mistakes before they submit.
+- **Staff** photograph the shift receipts and type the end-of-shift (EOS) report. Every figure is compared with the receipts. Staff can fix their own typing mistakes before they submit. Once submitted, the report and that day's receipts are final, and every figure staff changed along the way is kept in the report's history.
 - **Business owners** see what is still different after staff submit, and review it through Open → Investigating → Resolved → Approved. They also upload the bank statement (CSV) to match card settlements and cash deposits to each day, and see sales and variance trends.
 - **Administrators** set up sites, thresholds (till tolerance, bank variance band, settlement windows) and users. Every change needs a reason and is kept in a change log the owner can read. They also see how accurately receipts are read.
 
@@ -19,7 +19,7 @@ One system with two front ends that share the same rules and records:
 2. **Capture** → **Use a sample photo**. Read and confirm POS 1, POS 2 and the paid-out slip.
 3. **EOS report** → **Type demo entries** → **Check against receipts**. Two typing errors show; fix them, add notes for the three shift discrepancies, and submit.
 4. Open the **website** and sign in as **Demo business owner**. Open **Settings** → **Load synthetic November history**.
-5. **Reports**: open the flagged 26/11 report and update its review status.
+5. **Reports**: open the flagged 26/11 report, look at its **History** tab (the two typing fixes are listed as changed after the check), and update its review status.
 6. **Bank** → **Use the sample statement** → check the columns → **Load**. The 26/11 Manual EFTPOS shows a −$5.68 variance; earlier days show a split batch, a fee and a missing Motor Pass settlement.
 7. **Analytics**: sales by day, till variance against tolerance, payment mix, flags by type, and a CSV export.
 8. Sign in as **Demo administrator**. Under **Rules**, change Wee Waa's till tolerance; under **Users**, add a staff member. **Review and save** with a reason. Open **Change log** (the owner sees it too), then sign in as the new user.

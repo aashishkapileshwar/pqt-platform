@@ -63,6 +63,8 @@ function viewCapture() {
   const c = state.capture, s = site();
   if (c.stage === "reading") return viewReading();
   if (c.stage === "review") { const r = state.receipts.find(x => x.id === c.recordId); return r ? viewReceipt(r, true) : `<div class="empty">Loading…</div>`; }
+  if (UC.dayLocked(s.code, state.date)) return `<div class="stack" style="gap:4px"><span class="eyebrow">Step 1 · Receipts</span><h2 style="font-size:24px">Capture a receipt</h2></div>
+    <div class="banner info">${ICON.info}<div><b>This day is closed.</b> The EOS report for ${esc(s.name)} on ${esc(ddmmyy(state.date))} has been submitted, so receipts can't be added or changed. Pick another day with the date button above.</div></div>`;
   const dt = DOC_TYPES[c.type] || DOC_TYPES.EOS_SHIFT_REPORT;
   const word = s.columns[0].startsWith("Shift") ? "shift" : "POS";
   const types = Object.entries(DOC_TYPES).map(([k, v]) => `<button class="typeopt wide" data-act="type" data-type="${k}" aria-pressed="${c.type === k}"><span class="ti">${TYPE_ICON[k]}</span><span>${esc(v.label)}<small>${esc(v.sub)}</small></span></button>`).join("");
@@ -162,6 +164,7 @@ Copy key_fields numbers as plain JSON numbers (brackets mean negative; no $ or c
 async function startRead() {
   const c = state.capture, s = site();
   if (!c.photos.length) return;
+  if (UC.dayLocked(s.code, state.date)) { toast("The EOS report for this day is submitted. Receipts can't be added."); return; }
   // Duplicate photo check (same bytes already saved)
   const firstHash = c.photos[0].sha256;
   if (firstHash && !c.dupOk) {
@@ -184,9 +187,10 @@ async function startRead() {
     id, site: s.code, business_date: state.date, captured_at: now, captured_tz: s.tz, uploaded_by: svc.uid || null,
     doc_type_selected: c.type, pos: c.pos || "", document_type: c.type === "AUTO" ? null : c.type,
     status: "UPLOADED", photos, source: c.sampleId ? "sample" : "device", sample_id: c.sampleId || null,
-    extraction: null, key_fields_confirmed: null, corrections: [], checks: []
+    extraction: null, key_fields_confirmed: null, corrections: [], checks: [],
+    audit: [auditEvent("captured", `${photos.length} photo${photos.length === 1 ? "" : "s"} (${c.sampleId ? "sample" : "device"})`, { actor:auditActor(), at:now })]
   };
-  try { await Store.put("receipts", rec); }
+  try { await UC.saveReceipt(rec); }
   catch (e) { c.progress = { fail:"save", done:[], error:`The record could not be saved (${e?.code || "error"}). Check your connection and try again.` }; render(); return; }
   photos.forEach((ph, i) => blobUrls.set(`${id}:${i}`, c.photos[i].url));
   c.recordId = id;
@@ -224,7 +228,7 @@ async function runExtraction(rec) {
   if (!result) {
     const why = err?.code === "cancelled" ? "Reading was stopped." : err?.code === "not_granted" ? "AI reading was not allowed for this page." : err?.code === "rate_limited" ? "Too many reads just now. Wait a minute and try again." : err?.code === "image_rejected" ? "The photo could not be used. Try a clearer photo." : !svc.aiImages ? "AI reading is not available in this view." : `The receipt could not be read (${err?.code || "error"}).`;
     rec.status = "OCR_FAILED"; rec.extraction = { engine: engine || "none", extracted_at: doneAt, error: err?.code || "unavailable" };
-    await Store.put("receipts", rec).catch(() => {});
+    await UC.saveReceipt(rec).catch(() => {});
     c.progress = { ...c.progress, now:null, fail:"read", error: why + " The photos are saved; you can enter the key fields by hand." };
     render(); return;
   }
@@ -236,7 +240,8 @@ async function runExtraction(rec) {
   rec.key_fields_confirmed = JSON.parse(JSON.stringify(result.key_fields || {}));
   rec.checks = checksFor(type, rec.key_fields_confirmed);
   rec.status = "READ";
-  await Store.put("receipts", rec).catch(() => {});
+  rec.audit = [...(rec.audit || []), auditEvent("read", engine, { actor:{ id:null, name:"AI reader" }, at:doneAt })];
+  await UC.saveReceipt(rec).catch(() => {});
   const bad = rec.checks.filter(x => !x.ok).length;
   c.progress = { ...c.progress, now:null, done:["save","read","check"], readNote:`${countFields(result)} fields captured`, checkNote: rec.checks.length ? (bad ? `${bad} of ${rec.checks.length} checks need a look` : `All ${rec.checks.length} checks add up`) : "No totals to check on this document" };
   render();
@@ -293,7 +298,8 @@ function checksFor(type, k) {
 function photoSrc(r, i) { return blobUrls.get(`${r.id}:${i}`) || (r.photos[i]?.asset_id ? "/_blob/" + r.photos[i].asset_id : r.photos[i]?.thumb); }
 function viewReceipt(r, inCapture) {
   const s = SITES[r.site] || site(), res = r.extraction?.result, kf = r.key_fields_confirmed || {};
-  const editable = state.role === "staff" && ["READ","MANUAL","OCR_FAILED","UPLOADED"].includes(r.status);
+  const dayIsLocked = UC.dayLocked(r.site, r.business_date);
+  const editable = state.role === "staff" && !dayIsLocked && ["READ","MANUAL","OCR_FAILED","UPLOADED"].includes(r.status);
   const type = rType(r);
   const bad = (r.checks || []).filter(x => !x.ok);
   return `
@@ -380,19 +386,23 @@ async function confirmReceipt(id) {
     if (String(val ?? "") !== String(cur ?? "")) { try { setDeep(kf, path, val); } catch {} }
     if (String(val ?? "") !== String(before ?? "")) corr.push({ field: path, from: before ?? null, to: val, at: new Date().toISOString(), by: svc.uid || null });
   });
+  const at = new Date().toISOString(), before = found.key_fields_confirmed || orig; // what was on screen before this confirmation
+  // The history keeps who changed which figure, from what the AI read to what staff confirmed
+  corr.forEach(x => { x.by = state.user?.id || x.by; x.by_name = state.user?.name || ""; x.at = at; });
   r.key_fields_confirmed = kf; r.corrections = corr;
+  r.audit = [...(r.audit || []), ...receiptChanges(before, kf, { actor:auditActor(), at, labelOf:f => KF_LABEL[f] || f }), auditEvent("confirmed", `${corr.length} figure${corr.length === 1 ? "" : "s"} differ from the AI reading`, { actor:auditActor(), at })];
   const type = r.document_type || r.doc_type_selected;
   if (type && type !== "AUTO") r.checks = checksFor(type, kf);
   if (!r.pos && kf.pos_terminal) { const col = SITES[r.site].columns.find(x => posNo(x) === posNo(kf.pos_terminal)); if (col) r.pos = col; }
-  r.status = "CONFIRMED"; r.confirmed_at = new Date().toISOString(); r.confirmed_by = svc.uid || null;
-  await Store.put("receipts", r);
+  r.status = "CONFIRMED"; r.confirmed_at = at; r.confirmed_by = state.user?.id || svc.uid || null; r.confirmed_by_name = state.user?.name || "";
+  await UC.saveReceipt(r);
   const i = state.receipts.findIndex(x => x.id === r.id); if (i >= 0) state.receipts[i] = r;
   toast(`Confirmed · ${typeLabel(type)}${r.pos ? " " + r.pos : ""}`);
   resetCapture(); state.detailId = null; state.route = "today"; closeSheet();
   render(); $("#view").scrollTop = 0;
   } catch (e) {
     console.error("confirm failed", e);
-    toast(`Could not save the figures (${e?.code || e?.message || "error"}). Try again.`);
+    toast(e?.code === "locked" ? e.message : `Could not save the figures (${e?.code || e?.message || "error"}). Try again.`);
     if (btn) { btn.disabled = false; btn.innerHTML = `${ICON.check} Confirm figures`; }
   }
 }

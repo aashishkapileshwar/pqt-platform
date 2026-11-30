@@ -9,7 +9,7 @@ const SHELL = [
   "../app/icons/icon-512.png", "../app/icons/maskable-512.png", "../app/icons/apple-touch-icon.png",
   "../app/samples/extractions.json", "../app/js/core/primitives.js", "../app/js/core/eos-rules.js",
   "../app/js/core/bank-csv.js", "../app/js/core/bank-match.js", "../app/js/core/review.js",
-  "../app/js/core/settings.js", "../app/js/core/accuracy.js", "../app/js/config.js", "../app/js/ui/util.js",
+  "../app/js/core/settings.js", "../app/js/core/accuracy.js", "../app/js/core/audit.js", "../app/js/config.js", "../app/js/ui/util.js",
   "../app/js/adapters/store.js", "../app/js/usecases/usecases.js", "../app/js/ui/shell.js",
   "../app/js/ui/capture.js", "../app/js/ui/eos.js", "../app/js/ui/owner.js", "../app/js/ui/bank.js",
   "../app/js/ui/analytics.js", "../app/js/ui/admin.js", "../app/js/ui/demo.js", "../app/js/adapters/pwa.js",
