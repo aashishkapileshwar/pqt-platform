@@ -64,7 +64,7 @@ function viewEos() {
         <span class="lb">Drive off</span>${cols.map(c => fld(`drive|${c}`, e.drive_off?.[c], { label:`Drive off ${c}` })).join("")}<span class="tot" id="dt">—</span>
       </div>
       <div class="varbox none" id="varbox"><div><div class="eyebrow" style="color:inherit">Variance</div><div class="small" id="varnote">Enter total sale and payments</div></div><div class="bigfig" id="varfig">—</div></div>
-      <p class="small muted" style="margin:0">TOTAL = all payment rows + paid out + safe drop − paid in. Variance = TOTAL − total sale. Proposed tolerance ±${fmtMoney(TOLERANCE)}.</p>
+      <p class="small muted" style="margin:0">TOTAL = all payment rows + paid out + safe drop − paid in. Variance = TOTAL − total sale. Proposed tolerance ±${fmtMoney(tillTol(state.site))}.</p>
     </div>
     <div class="card formsec">
       <h3>Notes</h3>
@@ -85,18 +85,8 @@ function eosSet(path, v) { const e = state.eos, [a,b,c] = path.split("|");
   else if (a === "sales") e.sales[b] = v;
   else if (a === "litres") e.litres[b] = v;
   else if (a === "pay") e.pay[b][c] = v; }
-function computeEos(e) {
-  const s = SITES[e.site], sum = arr => { const v = arr.filter(isNum); return v.length ? round2(v.reduce((a,b) => a+b, 0)) : null; };
-  const out = { rowTotals:{}, colTotals:{}, grand:null, variance:null, driveTotal:null, blanks:[], blankPay:0 };
-  s.payments.forEach(p => out.rowTotals[p] = sum(s.columns.map(c => e.pay[p]?.[c])));
-  s.columns.forEach(c => { out.colTotals[c] = sum(s.payments.map(p => isNum(e.pay[p]?.[c]) ? (p === "Paid In" ? -e.pay[p][c] : e.pay[p][c]) : null)); });
-  out.grand = sum(s.columns.map(c => out.colTotals[c]));
-  out.driveTotal = sum(s.columns.map(c => e.drive_off?.[c]));
-  if (isNum(out.grand) && isNum(e.sales.total)) out.variance = round2(out.grand - e.sales.total);
-  ["total","fuel","shop","litres"].forEach(k => { if (!isNum(e.sales[k])) out.blanks.push(k === "litres" ? "Total litres" : `${k[0].toUpperCase() + k.slice(1)} sale`); });
-  s.payments.forEach(p => s.columns.forEach(c => { if (!isNum(e.pay[p]?.[c])) { out.blanks.push(`${p} · ${c}`); out.blankPay++; } }));
-  return out;
-}
+// The till rules live in core/eos-rules.js
+const computeEos = e => tillTotals(SITES[e.site], e);
 function recalcEos() {
   const e = state.eos; if (!e) return; const s = SITES[e.site], r = computeEos(e);
   const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
@@ -106,9 +96,9 @@ function recalcEos() {
   const vb = $("#varbox");
   if (vb) {
     const v = r.variance;
-    vb.className = "varbox " + (!isNum(v) ? "none" : Math.abs(v) <= TOLERANCE ? "ok" : Math.abs(v) <= TOLERANCE * 4 ? "warn" : "bad");
+    vb.className = "varbox " + (tillBand(v, tillTol(e.site)) || "none");
     set("varfig", isNum(v) ? signed(v) : "—");
-    set("varnote", !isNum(v) ? "Enter total sale and payments" : v === 0 ? "Balanced" : `${v > 0 ? "Over" : "Short"} · ${Math.abs(v) <= TOLERANCE ? "within" : "outside"} ±${fmtMoney(TOLERANCE)}`);
+    set("varnote", !isNum(v) ? "Enter total sale and payments" : v === 0 ? "Balanced" : `${v > 0 ? "Over" : "Short"} · ${withinTolerance(v, tillTol(e.site)) ? "within" : "outside"} ±${fmtMoney(tillTol(e.site))}`);
   }
   const ck = $("#ckFS");
   if (ck) { const f = e.sales.fuel, sh = e.sales.shop, t = e.sales.total;
@@ -217,10 +207,10 @@ function compareEos(e) {
   const t = computeEos(e);
   if (isNum(t.variance)) {
     const tv = tapeList.map(x => { const cv = parseNum(kfOf(x).cash_variance); return isNum(cv) && cv !== 0 ? `${colOf(x, s)} receipt: cash ${cv > 0 ? "over" : "short"} ${fmtMoney(Math.abs(cv))}` : null; }).filter(Boolean);
-    const ok = Math.abs(t.variance) <= TOLERANCE;
+    const ok = withinTolerance(t.variance, tillTol(e.site));
     add({ id:"variance", group:"shift", status: ok ? "match" : "issue", label: ok ? "Till variance within tolerance" : `Till ${t.variance > 0 ? "over" : "short"} by ${fmtMoney(Math.abs(t.variance))}`,
       entered:t.grand, expected:e.sales.total, diff:t.variance, enteredLabel:"Payments TOTAL", expectedLabel:"Total sale",
-      note:`Outside the ±${fmtMoney(TOLERANCE)} tolerance (proposed).${tv.length ? " " + tv.join(" · ") + "." : ""}`, src:tapeList.map(x => x.id) });
+      note:`Outside the ±${fmtMoney(tillTol(e.site))} tolerance (proposed).${tv.length ? " " + tv.join(" · ") + "." : ""}`, src:tapeList.map(x => x.id) });
   }
   const entryDiffs = items.filter(i => i.group === "entry" && i.status === "diff");
   const shiftIssues = items.filter(i => i.group === "shift" && i.status === "issue");
@@ -305,7 +295,7 @@ async function saveEos(status) {
   if (state.eosStage === "form") recalcEos(); else { const r = computeEos(e); e.computed = { ...(e.computed || {}), total:r.grand, variance:r.variance }; }
   if (!e.id) { e.id = newId("EOS", s.code, e.business_date); e.created_at = now; e.created_by = svc.uid || null; }
   e.updated_at = now; e.status = status;
-  if (status !== "DRAFT") { e.submitted_at = now; e.submitted_by = svc.uid || null; }
+  if (status !== "DRAFT") { e.submitted_at = now; e.submitted_by = svc.uid || state.user?.id || null; e.settings_version = SETTINGS.version; e.till_tolerance = tillTol(e.site); } // which rules the check used
   try { await Store.put("eos_reports", JSON.parse(JSON.stringify(e))); state.eosDirty = false; try { localStorage.removeItem("shiftclose2.draft." + state.eosKey); } catch {}
     toast(status === "DRAFT" ? `Draft saved · ${e.id}` : status === "FLAGGED" ? `Submitted · ${e.discrepancies.length} flagged to the owner` : `Submitted · ${e.id}`); }
   catch (err) { toast(`Could not save (${err?.code || "error"}). Your entries are kept on this device.`); if (status !== "DRAFT") e.status = "DRAFT"; saveDraftLocal(); }

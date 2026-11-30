@@ -31,7 +31,8 @@ function viewAnalytics() {
   const total = sum(r => r.sales?.total), fuel = sum(r => r.sales?.fuel), shop = sum(r => r.sales?.shop), litres = sum(r => r.sales?.litres);
   const firstData = ownerReports().map(r => r.business_date).sort()[0] || D.from;
   const expected = days.filter(d => d >= firstData).length * sites.length, flagged = reps.filter(r => (r.discrepancies || []).length).length;
-  const outTol = reps.filter(r => isNum(r.computed?.variance) && Math.abs(r.computed.variance) > TOLERANCE).length;
+  const outTol = reps.filter(r => isNum(r.computed?.variance) && Math.abs(r.computed.variance) > tillTol(r.site)).length;
+  const tols = [...new Set(sites.map(tillTol))], bandTol = Math.max(...tols);
   const netVar = sum(r => r.computed?.variance);
   const bank = sites.map(c => bankRecon(c)).map(m => ({ ...m, rows: m.rows.filter(r => r.date >= D.from && r.date <= D.to) }));
   const bExp = round2(bank.reduce((t, m) => t + m.rows.reduce((u, r) => u + r.amount, 0), 0)), bMat = round2(bank.reduce((t, m) => t + m.rows.filter(r => ["MATCHED","COMBINED","SPLIT"].includes(r.status)).reduce((u, r) => u + r.amount, 0), 0));
@@ -58,7 +59,7 @@ function viewAnalytics() {
       <div class="kpi"><span class="k">Bank settlements matched</span><span class="v">${hasBank && bExp ? Math.round(bMat / bExp * 1000) / 10 + "%" : "—"}</span><span class="s">${hasBank ? `${esc(compactMoney(bMat))} of ${esc(compactMoney(bExp))}` : "No statement loaded"}</span></div>
     </div>
     <div class="card"><div class="row between wrap"><h3>Total sales by day</h3>${series.length > 1 ? legendHtml(series) : ""}</div>${lineChart("sales", days, series, full, 230)}</div>
-    <div class="card"><div class="row between wrap"><div><h3>Till variance by day</h3><p class="small muted" style="margin:0">Payments TOTAL minus total sale. Shaded band: ±${esc(fmtMoney(TOLERANCE))} tolerance (proposed). ${outTol} of ${reps.length} reports outside it; net ${esc(signed(netVar))}.</p></div>${series.length > 1 ? legendHtml(series) : ""}</div>${dotChart("var", days, vpts, full, 200)}</div>
+    <div class="card"><div class="row between wrap"><div><h3>Till variance by day</h3><p class="small muted" style="margin:0">Payments TOTAL minus total sale. Shaded band: ±${esc(fmtMoney(bandTol))} tolerance (proposed${tols.length > 1 ? "; the largest of the site tolerances" : ""}). ${outTol} of ${reps.length} reports outside it; net ${esc(signed(netVar))}.</p></div>${series.length > 1 ? legendHtml(series) : ""}</div>${dotChart("var", days, vpts, full, 200, bandTol)}</div>
     <div class="two">
       <div class="card"><h3>How customers paid</h3><p class="small muted" style="margin:0">Share of payments TOTAL. Safe drop is cash taken to the safe.</p>${hbars(Object.entries(mix).sort((x, y) => y[1] - x[1]), v => fmtMoney(v), true)}</div>
       <div class="card"><h3>Fuel litres by grade</h3>${hbars(Object.entries(grades).sort((x, y) => y[1] - x[1]), v => fmtNum(v, 0) + " L")}</div>
@@ -94,14 +95,14 @@ function lineChart(id, xs, series, W, H) {
   CHARTS[id] = { type:"line", xs, series, x, P, w };
   return `<div class="chart" data-chart="${id}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of total sales by day${series.length > 1 ? " for " + series.map(s => s.name).join(" and ") : ""}">${g}</svg><div class="tip" role="status"></div></div>`;
 }
-function dotChart(id, xs, pts, W, H) {
+function dotChart(id, xs, pts, W, H, tol) {
   const P = { l:46, r:14, t:10, b:24 }, w = W - P.l - P.r, h = H - P.t - P.b;
-  const m = niceMax(Math.max(TOLERANCE * 3, ...pts.map(p => Math.abs(p.y)))), x = d => P.l + (xs.length === 1 ? w / 2 : xs.indexOf(d) * w / (xs.length - 1)), y = v => P.t + h / 2 - v / m * (h / 2);
+  const m = niceMax(Math.max(tol * 3, ...pts.map(p => Math.abs(p.y)))), x = d => P.l + (xs.length === 1 ? w / 2 : xs.indexOf(d) * w / (xs.length - 1)), y = v => P.t + h / 2 - v / m * (h / 2);
   const step = Math.max(1, Math.ceil(xs.length / Math.max(2, Math.floor(w / 70))));
-  let g = `<rect x="${P.l}" y="${y(TOLERANCE)}" width="${w}" height="${y(-TOLERANCE) - y(TOLERANCE)}" style="fill:var(--tol)"/>`;
+  let g = `<rect x="${P.l}" y="${y(tol)}" width="${w}" height="${y(-tol) - y(tol)}" style="fill:var(--tol)"/>`;
   g += [-m, -m / 2, 0, m / 2, m].map(t => `<line class="gl" x1="${P.l}" x2="${P.l + w}" y1="${y(t)}" y2="${y(t)}" ${t === 0 ? 'style="stroke:var(--ink-3)"' : ""}/><text class="ax" x="${P.l - 6}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? "+" : t < 0 ? "−" : ""}${Math.abs(t).toLocaleString("en-AU")}</text>`).join("");
   g += xs.map((d, i) => i % step ? "" : `<text class="ax" x="${P.l + (xs.length === 1 ? w / 2 : i * w / (xs.length - 1))}" y="${H - 6}" text-anchor="middle">${esc(d.slice(8))}/${esc(d.slice(5, 7))}</text>`).join("");
-  pts.forEach(p => { const tip = `${signed(p.y)}|${SITES[p.site].name} · ${ddmmyy(p.x)}|${Math.abs(p.y) > TOLERANCE ? "Outside tolerance" : "Within tolerance"}`;
+  pts.forEach(p => { const tip = `${signed(p.y)}|${SITES[p.site].name} · ${ddmmyy(p.x)}|${Math.abs(p.y) > tillTol(p.site) ? "Outside tolerance" : "Within tolerance"}`;
     g += `<g class="pt" data-tip="${esc(tip)}" data-act="openOwner" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(tip.replace(/\|/g, ", "))}"><circle cx="${x(p.x)}" cy="${y(Math.max(-m, Math.min(m, p.y)))}" r="12" fill="transparent"/><circle cx="${x(p.x)}" cy="${y(Math.max(-m, Math.min(m, p.y)))}" r="4.5" style="fill:${SERIES[p.site]};stroke:var(--surface)" stroke-width="2"/></g>`; });
   CHARTS[id] = { type:"dots" };
   return `<div class="chart" data-chart="${id}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dot chart of till variance by day">${g}</svg><div class="tip" role="status"></div></div>`;

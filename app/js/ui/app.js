@@ -86,12 +86,13 @@ ACT.demoFresh = async t => {
 async function clearAllData() {
   let failed = 0;
   if (Store.db) {
-    for (const [name, c] of Object.entries(COLLECTIONS)) for (const r of [...state[c.key]]) {
+    for (const [name, c] of Object.entries(COLLECTIONS).filter(([, c]) => !c.config)) for (const r of [...state[c.key]]) {
       try { await Store.db.collection(name).doc(r.id).delete(); } catch { failed++; }
       if (name === "receipts" && assetsApi) for (const p of r.photos || []) if (p.asset_id) { try { await assetsApi.delete(p.asset_id); } catch {} }
     }
   }
-  Object.values(COLLECTIONS).forEach(c => { state[c.key] = []; });
+  // Settings and their change log are kept: clearing demo data must not erase the audit trail
+  Object.values(COLLECTIONS).filter(c => !c.config).forEach(c => { state[c.key] = []; });
   if (!Store.db) Store.saveLocal();
   try { Object.keys(localStorage).filter(k => k.startsWith("shiftclose2.draft.") || k.startsWith("shiftclose.draft.")).forEach(k => localStorage.removeItem(k)); } catch {}
   blobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch {} }); blobUrls.clear();
@@ -133,7 +134,44 @@ document.addEventListener("drop", e => {
   if ($("#drop")) { e.preventDefault(); addFiles(f, "library"); }
 });
 
+/* ───────────── Composition root: plug the adapters into the use-case ports ───────────── */
+Ports.repo = Store;
+Ports.actor = () => state.user;
+Ports.can = can;
+
+// Apply the administrator's latest settings, then make sure the signed-in user still has access
+function syncSettings() {
+  applySettings(UC.settings());
+  if (!state.user) { restoreSession(); return; }
+  const u = USERS.find(x => x.id === state.user.id);
+  if (!u || u.active === false) { signOutNow(); toast("Your access has changed. Sign in again."); return; }
+  if (u.role !== state.role) { setSession(u); return; }
+  state.user = u;
+}
+function onData(reportsChanged) {
+  if (!state.user) return;
+  if (state.role === "admin" && state.cfgDraft) { renderChrome(); return; } // don't redraw over unsaved settings
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.closest("#view");
+  if (state.role !== "staff") { if (!typing) render(); else renderChrome(); return; }
+  renderChrome();
+  if (state.detailId) return;
+  if (state.route === "eos") {
+    if (reportsChanged && !state.eosDirty) { state.eos = null; if (!typing) render(); }
+    else if (state.eos && state.eosStage === "form" && state.eos.checks_run) refreshFlags();
+    return;
+  }
+  if (state.route === "capture" && state.capture.stage !== "pick") return; // don't disturb an active capture
+  if (!typing) render();
+}
+
+Store.listener = (ev, d) => {
+  if (ev === "full") return toast("This browser's storage is full. Clear data or remove a bank statement.");
+  if (ev === "ready") { syncSettings(); return render(); }
+  if (ev === "data") { if (d.configChanged) syncSettings(); return onData(d.reportsChanged); }
+  render(); // status or capabilities changed
+};
+
 /* ───────────── Start ───────────── */
 restoreSession();
 render();
-Store.init(); initCaps();
+Store.init(); initCaps(); initPwa();

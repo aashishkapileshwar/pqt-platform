@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-AU">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core tests</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:16px;max-width:900px}.pass{color:#067647}.fail{color:#B42318;font-weight:600}pre{white-space:pre-wrap;margin:0 0 0 18px;color:#B42318}</style></head>
+<body>
+<h1>Core rule tests (browser)</h1>
+<p>The same tests CI runs with <code>node tests/run-node.js</code>. Open through <code>python3 tools/serve.py</code> at /tests/.</p>
+<div id="out"></div>
+<script src="../app/js/core/primitives.js"></script>
+<script src="../app/js/core/eos-rules.js"></script>
+<script src="../app/js/core/bank-csv.js"></script>
+<script src="../app/js/core/bank-match.js"></script>
+<script src="../app/js/core/review.js"></script>
+<script src="../app/js/core/settings.js"></script>
+<script src="../app/js/core/accuracy.js"></script>
+<script src="core.spec.js"></script>
+<script>
+const results = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+spec({
+  test(name, fn) { try { fn(); results.push({ name, ok:true }); } catch (e) { results.push({ name, ok:false, err:e.message }); } },
+  eq(a, b) { if (!same(a, b)) throw new Error(`Expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); },
+  ok(v, msg) { if (!v) throw new Error(msg || "Expected a true value"); },
+  throws(fn, code) { try { fn(); } catch (e) { if (e.code === code) return; throw new Error(`Expected error ${code}, got ${e.code}`); } throw new Error(`Expected error ${code}`); }
+}, self);
+const failed = results.filter(r => !r.ok);
+document.getElementById("out").innerHTML = `<p class="${failed.length ? "fail" : "pass"}">${results.length - failed.length} of ${results.length} passed</p>` +
+  results.map(r => `<div class="${r.ok ? "pass" : "fail"}">${r.ok ? "✓" : "✗"} ${r.name}</div>${r.ok ? "" : `<pre>${r.err.replace(/</g, "&lt;")}</pre>`}`).join("");
+window.testResults = { total:results.length, failed };
+</script>
+</body>
+</html>

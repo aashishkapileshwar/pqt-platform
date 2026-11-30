@@ -4,14 +4,13 @@ function userSites() { return state.user ? state.user.sites.filter(c => SITES[c]
 function setSession(u) {
   state.user = u; state.role = u.role; state.route = HOME[u.role];
   state.detailId = null; state.ownerId = null; state.eos = null; state.eosDirty = false; state.eosStage = "form";
-  if (!u.sites.includes(state.site)) { state.site = u.sites[0]; state.date = todayIn(SITES[state.site].tz); }
-  if (u.role === "staff" && !u.sites.includes(state.site)) state.site = u.sites[0];
-  state.bankSite = u.sites[0];
+  if (u.sites.length && !u.sites.includes(state.site)) { state.site = u.sites[0]; state.date = todayIn(SITES[state.site].tz); }
+  state.bankSite = u.sites[0] || state.bankSite;
   try { localStorage.setItem("pe.session", u.id); } catch {}
   render();
 }
 function restoreSession() {
-  try { const id = localStorage.getItem("pe.session"); const u = USERS.find(x => x.id === id); if (u) { state.user = u; state.role = u.role; state.route = HOME[u.role]; if (!u.sites.includes(state.site)) state.site = u.sites[0]; state.bankSite = u.sites[0]; } } catch {}
+  try { const id = localStorage.getItem("pe.session"); const u = USERS.find(x => x.id === id && x.active !== false); if (u) { state.user = u; state.role = u.role; state.route = HOME[u.role]; if (u.sites.length && !u.sites.includes(state.site)) state.site = u.sites[0]; state.bankSite = u.sites[0] || state.bankSite; } } catch {}
 }
 
 /* ───────────── Theme ───────────── */
@@ -49,7 +48,7 @@ function renderSignIn(err) {
       <button class="btn primary block" type="submit" id="siGo">Sign in</button>
       <button type="button" class="btn ghost sm" style="align-self:flex-start;padding-left:0" data-act="forgot">Forgot password?</button>
       <div class="demoacc"><span class="eyebrow">Prototype only · demo accounts</span>
-        ${USERS.map(u => `<button type="button" data-act="demoAcc" data-id="${u.id}"><span class="ini">${esc(u.initials)}</span><span class="grow stack" style="gap:0"><b class="small">${esc(u.name)}</b><span class="small muted">${esc(ROLE_LABEL[u.role])} · ${esc(u.sites.map(c => SITES[c].name).join(", "))}</span></span></button>`).join("")}
+        ${USERS.filter(u => u.active !== false).slice(0, 6).map(u => `<button type="button" data-act="demoAcc" data-id="${u.id}"><span class="ini">${esc(u.initials)}</span><span class="grow stack" style="gap:0"><b class="small">${esc(u.name)}</b><span class="small muted">${esc(ROLE_LABEL[u.role])} · ${esc(u.sites.map(c => SITES[c].name).join(", "))}</span></span></button>`).join("")}
         <span class="small muted">No real accounts exist. Don't type a real password: any password works for these demo emails, and nothing you type is sent anywhere.</span>
       </div>
     </form></section></div>`;
@@ -61,9 +60,11 @@ function doSignIn() {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return renderSignIn({ field:"email", msg:"Enter an email address like name@company.com.", email });
   if (!pw) { renderSignIn({ field:"pw", msg:"Enter your password.", email }); $("#siPw").focus(); return; }
   const u = USERS.find(x => x.email.toLowerCase() === email.toLowerCase());
+  const suspended = u && u.active === false;
   const b = $("#siGo"); b.disabled = true; b.innerHTML = `<span class="spin"></span> Signing in…`;
   setTimeout(() => {
     if (!u) { renderSignIn({ title:"Email or password is incorrect", body:"Check them and try again. In this demo, use one of the demo accounts below.", email }); return; }
+    if (suspended) { renderSignIn({ title:"This account is suspended", body:"Ask your administrator to restore access.", email }); return; }
     setSession(u); toast(`Signed in as ${u.name}`);
   }, 600);
 }
@@ -91,18 +92,18 @@ function navBadge(r) {
 }
 function renderChrome() {
   const u = state.user; if (!u || !$(".shell")) return;
-  $("#modName").textContent = state.role === "staff" ? "End of Shift" : "Reconciliation";
+  $("#modName").textContent = { staff:"End of Shift", owner:"Reconciliation", admin:"Administration" }[state.role] || "";
   $("#avatarBtn").innerHTML = `<span class="ini">${esc(u.initials)}</span><span class="who"><b>${esc(u.name)}</b><span>${esc(ROLE_LABEL[u.role])}</span></span>`;
   $("#avatarBtn").setAttribute("aria-label", `Account: ${u.name}`);
   const items = NAV[state.role] || [];
   let grp = null, side = "";
   items.forEach(r => { const R = ROUTES[r]; if (R.group !== grp) { grp = R.group; side += `<div class="grp">${esc(grp)}</div>`; }
-    side += `<button class="navbtn" data-act="go" data-v="${r}" aria-current="${state.route === r ? "page" : "false"}">${ICON[R.icon]}<span>${esc(R.label)}</span>${navBadge(r)}</button>`; });
+    side += `<button class="navbtn" data-act="go" data-v="${r}" aria-current="${state.route === r ? "page" : "false"}">${ICON[R.icon]}<span${R.short ? ' class="full"' : ""}>${esc(R.label)}</span>${R.short ? `<span class="short">${esc(R.short)}</span>` : ""}${navBadge(r)}</button>`; });
   side += `<div class="foot"><button class="navbtn" data-act="go" data-v="settings" aria-current="${state.route === "settings" ? "page" : "false"}">${ICON.gear}<span>Settings</span></button></div>`;
   $("#sidenav").innerHTML = side;
   $("#tabbar").innerHTML = items.map(r => { const R = ROUTES[r];
     return r === "capture" ? `<button class="tab capture" data-act="go" data-v="capture" aria-current="${state.route === r ? "page" : "false"}"><span class="ring">${ICON.cam}</span>Capture</button>`
-      : `<button class="tab" data-act="go" data-v="${r}" aria-current="${state.route === r ? "page" : "false"}">${ICON[R.icon]}${esc(R.label)}${navBadge(r)}</button>`; }).join("");
+      : `<button class="tab" data-act="go" data-v="${r}" aria-current="${state.route === r ? "page" : "false"}">${ICON[R.icon]}${esc(R.short || R.label)}${navBadge(r)}</button>`; }).join("");
 }
 function ctxStrip() {
   const s = site(), many = userSites().length > 1;
@@ -128,13 +129,7 @@ function latestReports() {
   state.reports.filter(r => r.status && r.status !== "DRAFT").forEach(r => { const k = r.site + "|" + r.business_date, p = m.get(k); if (!p || (r.revision || 1) > (p.revision || 1)) m.set(k, r); });
   return [...m.values()].sort((a,b) => (b.business_date || "").localeCompare(a.business_date || "") || (b.submitted_at || "").localeCompare(a.submitted_at || ""));
 }
-// Review status: flagged reports start Open; reports with no flags need no review. v0.3 "Mark as reviewed" counts as Approved.
-function reviewStatus(r) {
-  if (r.review?.status) return r.review.status;
-  if (r.owner_review) return "APPROVED";
-  return r.status === "FLAGGED" ? "OPEN" : null;
-}
-const needsReview = r => r.status === "FLAGGED" && ["OPEN","INVESTIGATING"].includes(reviewStatus(r));
+// reviewStatus and needsReview come from core/review.js
 
 function render() {
   if (!state.user) { renderSignIn(); return; }
@@ -152,7 +147,13 @@ function render() {
   else if (r === "reports") v.innerHTML = state.ownerId ? viewOwnerReport() : viewReports();
   else if (r === "bank") v.innerHTML = viewBank();
   else if (r === "analytics") { v.innerHTML = viewAnalytics(); wireCharts(); }
+  else if (r === "sites") v.innerHTML = viewAdminSites();
+  else if (r === "rules") v.innerHTML = viewAdminRules();
+  else if (r === "users") v.innerHTML = viewAdminUsers();
+  else if (r === "accuracy") v.innerHTML = viewAccuracy();
+  else if (r === "changes") v.innerHTML = viewChangeLog();
   else if (r === "settings") v.innerHTML = viewSettings();
+  if (typeof netBar === "function") v.insertAdjacentHTML("afterbegin", netBar() + updateBar());
   if (v.querySelector("dd[data-uid],[data-uid-name]")) hydrateNames();
 }
 function viewDenied(r) {
@@ -170,7 +171,8 @@ function viewSettings() {
   return `<div class="pagehead"><h1 class="page">Settings</h1></div>
     <div class="card"><h3>Appearance</h3>${themeSeg()}<p class="small muted" style="margin:0">System follows this device's light or dark setting.</p></div>
     <div class="card"><h3>Your account</h3><dl class="meta"><dt>Name</dt><dd style="font-family:var(--f-body)">${esc(u.name)}</dd><dt>Email</dt><dd>${esc(u.email)}</dd><dt>Role</dt><dd style="font-family:var(--f-body)">${esc(ROLE_LABEL[u.role])}</dd><dt>Sites</dt><dd style="font-family:var(--f-body)">${esc(u.sites.map(c => `${SITES[c].name} ${SITES[c].state}`).join(", "))}</dd></dl></div>
-    <div class="card"><h3>Service status</h3>${svcRows()}</div>
+    ${installCard()}
+    <div class="card"><h3>Service status</h3>${svcRows()}<div class="row between small"><span>App build</span><span class="mono">${esc(buildLabel())}</span></div></div>
     <div class="card"><h3>Demo data</h3>
       <p class="small muted" style="margin:0">Read only: nothing is written to Idealpos, the bank or Xero. Sample figures for Truganina 26/11/26 are workshop evidence (not authenticated). Everything else marked Synthetic is made up for the demo.</p>
       <div class="btnrow">${can("demo.load") ? `<button class="btn" data-act="loadDemo">Load synthetic November history</button>` : ""}<button class="btn" data-act="demo" style="color:var(--danger)">Clear data</button></div></div>
@@ -203,8 +205,9 @@ ACT.account = () => $("#menuHost") ? closeMenu() : openMenu();
 ACT.closeMenu = () => closeMenu();
 ACT.theme = t => { applyTheme(t.dataset.v); document.querySelectorAll(".themeseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === t.dataset.v)); if (state.route === "analytics") render(); };
 ACT.signOut = () => openSheet(`<h2>Sign out?</h2><p class="small" style="margin:0">Anything you have submitted is saved. A half-typed EOS report is kept as a draft on this device.</p><div class="btnrow"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn danger" data-act="signOutGo">Sign out</button></div>`);
-ACT.signOutGo = () => { if (state.eosDirty) saveDraftLocal(); closeSheet(); closeMenu(); try { localStorage.removeItem("pe.session"); } catch {} state.user = null; state.role = null; state.ownerId = null; state.detailId = null; state.eos = null; resetCapture(); render(); };
-ACT.about = () => openSheet(`<span class="eyebrow">PQT · UC-01 End-of-Shift Reconciliation · proof of concept v0.5</span><h2>About this app</h2>
+function signOutNow() { if (state.eosDirty) saveDraftLocal(); closeSheet(); closeMenu(); try { localStorage.removeItem("pe.session"); } catch {} state.user = null; state.role = null; state.ownerId = null; state.detailId = null; state.eos = null; state.cfgDraft = null; resetCapture(); render(); }
+ACT.signOutGo = () => signOutNow();
+ACT.about = () => openSheet(`<span class="eyebrow">PQT · UC-01 End-of-Shift Reconciliation · proof of concept · ${esc(buildLabel())}</span><h2>About this app</h2>
   <p class="small" style="margin:0">Staff photograph the shift receipts (EFTPOS Receipts and paid-out slips) and type the EOS report. Every typed figure is compared with the receipts. Differences go back to staff first; anything still different when they submit is flagged to the business owner. Owners review flags, match card and cash settlements against the bank statement (CSV), and see trading analytics.</p>
   <div class="card" style="gap:8px"><h3>Service status</h3>${svcRows()}</div>
   <p class="small muted" style="margin:0">Read only: nothing is written to Idealpos, the bank or Xero. Sign-in uses demo accounts; a real build needs the organisation's sign-in.</p>

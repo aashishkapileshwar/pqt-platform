@@ -1,0 +1,80 @@
+# Architecture (v0.6)
+
+One app for three roles (site staff, business owner, administrator). It runs in a desktop browser, in a phone browser, and as an installed app on staff phones. It's plain HTML, CSS and JavaScript with no build step. Decisions are recorded in [docs/adr/](adr/).
+
+## Clean architecture: four layers
+Code is split by how likely it is to change. The dependency rule: **code depends only on layers further in**. Business rules know nothing about screens, storage or Claude.
+
+```mermaid
+flowchart LR
+  subgraph UI["ui/ (screens)"]
+    S[shell, capture, eos, owner, bank, analytics, admin, demo]
+    A[app.js: composition root]
+  end
+  subgraph AD["adapters/"]
+    ST[store.js: database or this browser]
+    PW[pwa.js: install, offline, updates]
+  end
+  subgraph UC["usecases/"]
+    U[usecases.js: UC.saveSettings, UC.setReview, UC.reconcileBank, ...]
+  end
+  subgraph CO["core/ (business rules, pure)"]
+    C[eos-rules, bank-csv, bank-match, review, settings, accuracy]
+  end
+  S --> U --> C
+  S --> C
+  A -->|plugs Store into Ports| U
+  ST -.implements repo port.-> U
+```
+
+| Layer | Folder | What it holds | May use |
+|---|---|---|---|
+| Core (entities and rules) | `app/js/core/` | Till variance, bank CSV reading, bank matching, review workflow, settings validation and change log, reading accuracy | `core/primitives.js` only |
+| Use cases | `app/js/usecases/` | What a user can do: check permission, run the rules, save through the repository port | core, `config.js` |
+| Adapters | `app/js/adapters/` | Storage (Claude shared database or this browser), Claude capabilities, the installed-app service worker | browser APIs |
+| UI | `app/js/ui/` | Screens and event handlers; `app.js` wires adapters into the ports and starts the app | everything above |
+| Configuration | `app/js/config.js` | Site templates, demo accounts, roles, permissions, routes, default thresholds | core |
+
+### How it's enforced
+- **Core is pure.** No `document`, `window`, `localStorage`, `fetch`, `Store` or `state`. A test in `tests/run-node.js` fails the build if a core file uses them.
+- **Core runs in Node.** Each core file exports its functions in Node and adds them to the page in the browser, so the same rules are unit tested in CI (`node tests/run-node.js`) and in a browser (`/tests/`).
+- **Ports.** Use cases talk to storage through `Ports.repo` (`list`, `put`, `remove`), and to the session through `Ports.actor` and `Ports.can`. `ui/app.js` plugs in `Store`. A real back end later (for example an API on AWS Sydney) replaces the adapter, not the rules.
+- **The store doesn't draw.** `adapters/store.js` reports events (`ready`, `data`, `full`) through `Store.listener`; the UI decides what to redraw.
+
+### What's still mixed
+Honest list, to tidy in later pull requests:
+- The staff check `compareEos` (in `ui/eos.js`) still reads receipts from page state. It should move to `core/` with receipts passed in.
+- Many screens still read `state` arrays directly for display. Writes for settings, reviews and bank statements go through use cases; receipt capture and EOS submit don't yet.
+- Classic scripts share globals. That keeps the no-build rule but relies on load order (`app/index.html`).
+
+## Roles and separation of duties
+| Role | Sees | Can't |
+|---|---|---|
+| Site staff | Today, Capture, EOS report for their sites | See other sites, owner or admin pages |
+| Business owner | Overview, Reports, Bank, Analytics, Change log | Change thresholds or users |
+| Administrator | Sites, Rules, Users, Reading accuracy, Change log | See shift money or bank figures |
+
+The owner can see every configuration change, so a loosened tolerance can't go unnoticed. Users are suspended, never deleted, so past actions stay traceable. An administrator can't remove their own access.
+
+## Configuration as versioned data
+Thresholds (till tolerance per site, bank variance band, settlement windows), site names, bank account labels and users are **settings**, stored as versions in the `config_versions` collection. Each save:
+1. is validated (`core/settings.js`: ranges, no account numbers, unique emails, at least one admin and one owner),
+2. lists every change (from → to),
+3. needs a note saying why,
+4. becomes version N+1, which the change log shows to the administrator and the owner.
+
+Each submitted EOS report records the `settings_version` and `till_tolerance` its check used. POS columns, grades and payment rows are templates from the paper EOS reports and stay in code.
+
+## Mobile app
+Staff use the same app installed on their phone (a progressive web app):
+- `app/manifest.webmanifest`: name, icons, full-screen display, shortcuts to Capture and EOS report.
+- `app/sw.js`: network first, cache as fallback, so the app opens with no signal and staff always get the latest version when online. A test fails if a script isn't in its cache list.
+- `adapters/pwa.js`: install button (Android, Windows, macOS), Add to Home Screen steps (iPhone), offline banner, "new version ready" prompt, build number in Settings.
+- Not inside Claude: the artifact sandbox has no service worker, so install is offered only on the published site.
+
+Why not a native app first: see [ADR 0003](adr/0003-installable-web-app.md).
+
+## Hosting
+- **GitHub Pages**: data stays in each browser. Deployed by `.github/workflows/deploy.yml` after the tests pass.
+- **Claude artifact**: shared database, AI reading and photo storage through `window.claude.use(...)`. Every capability may be missing; the code checks.
+- **Proposed production** (architecture v0.2): modular monolith on AWS Sydney. The core and use-case layers move across unchanged; new adapters replace `store.js`.

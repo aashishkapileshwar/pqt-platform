@@ -1,203 +1,24 @@
 /* ───────────── Bank reconciliation (Day 2): read a CSV bank statement, match settlements to submitted EOS reports ─────────────
    Read only. Nothing is sent to the bank. Rules, not AI: every match can be traced to a line in the statement. */
 
-/* ── CSV reading ── */
-function parseCsv(text) {
-  text = String(text || "").replace(/^﻿/, "");
-  const first = text.split(/\r?\n/).find(l => l.trim()) || "";
-  const delim = [",", ";", "\t", "|"].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const rows = []; let row = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true;
-    else if (ch === delim) { row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-    else cell += ch;
-  }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.map(r => r.map(c => c.trim())).filter(r => r.some(c => c !== ""));
-}
-const MON = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, sept:9, oct:10, nov:11, dec:12 };
-function parseDateAU(s, order = "dmy") {
-  const t = String(s || "").trim(); if (!t) return null;
-  let m, y, mo, d;
-  const yy = n => n < 100 ? 2000 + n : n;
-  if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
-  else if ((m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/))) { const a = +m[1], b = +m[2]; y = yy(+m[3]); if (order === "mdy") { mo = a; d = b; } else { d = a; mo = b; } }
-  else if ((m = t.match(/^(\d{1,2})[\s\-]([A-Za-z]{3,4})[A-Za-z]*[\s\-,]+(\d{2,4})\b/))) { d = +m[1]; mo = MON[m[2].toLowerCase()]; y = yy(+m[3]); }
-  else if ((m = t.match(/^[A-Za-z]{3},?\s+(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\s+(\d{4})/))) { d = +m[1]; mo = MON[m[2].toLowerCase()]; y = +m[3]; }
-  else return null;
-  if (!mo || mo > 12 || !d || d > 31 || y < 2000 || y > 2100) return null;
-  const iso = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-  return new Date(iso + "T12:00:00Z").getUTCDate() === d ? iso : null;
-}
-function parseAmount(s) {
-  let t = String(s ?? "").trim(); if (!t) return null;
-  let sign = 1;
-  if (/\bCR\b/i.test(t)) t = t.replace(/\bCR\b/i, ""); else if (/\bDR\b/i.test(t)) { sign = -1; t = t.replace(/\bDR\b/i, ""); }
-  if (/^\(.*\)$/.test(t)) { sign = -1; t = t.slice(1, -1); }
-  t = t.replace(/\bAUD\b/i, "").replace(/[$\s,]/g, "");
-  if (/[A-Za-z]/.test(t)) return null; // text, not an amount
-  if (/^[-−]/.test(t)) { sign *= -1; t = t.slice(1); }
-  if (/^\+/.test(t)) t = t.slice(1);
-  if (!/^\d*\.?\d+$/.test(t)) return null;
-  return round2(sign * parseFloat(t));
-}
-const HDR = {
-  date: /^(transaction |trans\.? |posting |posted |value |effective )?date$|^date posted$|^posted$/i,
-  desc: /desc|narrative|details|particulars|memo|transaction$|^reference$|^payee/i,
-  debit: /debit|withdrawal|money out|paid out|^dr$/i,
-  credit: /credit|deposit|money in|paid in|^cr$/i,
-  amount: /^amount|^value$|^amt|^transaction amount/i,
-  balance: /balance/i
-};
-function detectColumns(rows) {
-  const n = Math.max(...rows.slice(0, 20).map(r => r.length));
-  const map = { date:null, desc:null, amount:null, debit:null, credit:null, balance:null };
-  let start = 0, header = null;
-  // A header row: no cell is a date, and at least two cells look like column names
-  for (let i = 0; i < Math.min(rows.length, 8); i++) {
-    const r = rows[i], hits = Object.keys(HDR).filter(k => r.some(c => HDR[k].test(c)));
-    if (hits.length >= 2 && !r.some(c => parseDateAU(c))) { header = r; start = i + 1; break; }
-  }
-  if (header) {
-    header.forEach((c, i) => { for (const k of ["balance","debit","credit","amount","date","desc"]) if (map[k] === null && HDR[k].test(c)) { map[k] = i; break; } });
-    if (map.desc === null) { const used = new Set(Object.values(map).filter(v => v !== null)); map.desc = header.findIndex((c, i) => !used.has(i) && c); if (map.desc < 0) map.desc = null; }
-  }
-  // Fill any gaps from the data itself (also covers exports with no header row, e.g. NAB and CommBank CSVs)
-  const body = rows.slice(start, start + 40);
-  const share = (i, f) => { const v = body.map(r => r[i]).filter(c => c !== undefined && c !== ""); return v.length ? v.filter(f).length / v.length : 0; };
-  const cols = [...Array(n).keys()];
-  if (map.date === null) map.date = cols.find(i => share(i, c => parseDateAU(c)) >= 0.8) ?? null;
-  const numeric = cols.filter(i => i !== map.date && share(i, c => parseAmount(c) !== null) >= 0.8 && !Object.values(map).includes(i));
-  if (map.amount === null && map.debit === null && map.credit === null) {
-    // signed amount = a numeric column with negatives; balance = the other (usually last) numeric column
-    const signedCol = numeric.find(i => body.some(r => (parseAmount(r[i]) ?? 0) < 0)) ?? numeric[0];
-    if (signedCol !== undefined) map.amount = signedCol;
-    if (map.balance === null) { const rest = numeric.filter(i => i !== signedCol); if (rest.length) map.balance = rest[rest.length - 1]; }
-  }
-  if (map.desc === null) {
-    const used = new Set(Object.values(map).filter(v => v !== null));
-    const txt = cols.filter(i => !used.has(i)).map(i => [i, body.reduce((a, r) => a + (parseAmount(r[i]) === null && !parseDateAU(r[i]) ? String(r[i] || "").length : 0), 0)]).sort((a, b) => b[1] - a[1]);
-    if (txt.length && txt[0][1] > 0) map.desc = txt[0][0];
-  }
-  // Date order: AU (day first) unless the data proves otherwise
-  let order = "dmy";
-  if (map.date !== null) {
-    const parts = body.map(r => String(r[map.date] || "").match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-]/)).filter(Boolean);
-    if (parts.some(p => +p[2] > 12) && !parts.some(p => +p[1] > 12)) order = "mdy";
-  }
-  return { start, header, map, order, ncols: n };
-}
-function readStatement(rows, det) {
-  const { map, order, start } = det, lines = [], errors = [];
-  rows.slice(start).forEach((r, i) => {
-    const rowNo = start + i + 1;
-    const date = parseDateAU(r[map.date], order);
-    let amount = null;
-    if (map.amount !== null && map.amount !== undefined) amount = parseAmount(r[map.amount]);
-    else { const dr = map.debit !== null ? parseAmount(r[map.debit]) : null, cr = map.credit !== null ? parseAmount(r[map.credit]) : null;
-      amount = isNum(cr) && cr !== 0 ? Math.abs(cr) : isNum(dr) && dr !== 0 ? -Math.abs(dr) : (isNum(cr) || isNum(dr) ? 0 : null); }
-    const desc = (map.desc !== null ? r[map.desc] : "") || "";
-    if (!date && /opening|closing|total|balance b\/f|balance c\/f/i.test(r.join(" "))) return; // summary rows
-    if (!date) { errors.push({ row: rowNo, reason: `No date in "${(r[map.date] ?? "").slice(0, 20)}"` }); return; }
-    if (!isNum(amount)) { errors.push({ row: rowNo, reason: "No amount" }); return; }
-    const balance = map.balance !== null && map.balance !== undefined ? parseAmount(r[map.balance]) : null;
-    lines.push({ date, desc: desc.replace(/\s+/g, " ").trim(), amount, balance, tender: amount > 0 ? classifyCredit(desc) : null, row: rowNo });
-  });
-  const ds = lines.map(l => l.date).sort();
-  return { lines, errors, from: ds[0] || null, to: ds[ds.length - 1] || null };
-}
-const TENDER_ORDER = ["manual","amex","motorpass","fleet","mobil","cash","eftpos"];
-function classifyCredit(desc) {
-  for (const k of TENDER_ORDER) { const t = TENDERS.find(x => x.k === k); if (t.match.test(desc) && !(t.not && t.not.test(desc))) return k; }
-  return null;
-}
 const tenderLabel = k => TENDERS.find(t => t.k === k)?.label || "Other credit";
-// Same date, description, amount and running balance = the same bank line. Without a balance, the nth identical line in a file counts as different.
-const lineKey = (siteCode, l, occ) => `${siteCode}|${l.date}|${l.desc.toUpperCase()}|${l.amount.toFixed(2)}|${isNum(l.balance) ? l.balance.toFixed(2) : "#" + occ}`;
 
-/* ── Matching ── */
-let reconMemo = { key:null, val:null };
-function bankLinesFor(siteCode) {
-  const out = []; const seen = new Set();
-  state.statements.filter(s => s.site === siteCode).forEach(s => (s.lines || []).forEach(l => { if (!seen.has(l.k)) { seen.add(l.k); out.push({ ...l, statement: s.id }); } }));
-  return out.sort((a, b) => a.date.localeCompare(b.date));
-}
-function expectedFor(siteCode) {
-  const out = [];
-  latestReports().filter(r => r.site === siteCode).forEach(r => {
-    const s = SITES[r.site]; if (!s) return;
-    TENDERS.forEach(t => {
-      let amt = 0, any = false;
-      t.pays.forEach(p => s.columns.forEach(c => { const v = r.pay?.[p]?.[c]; if (isNum(v)) { amt += v; any = true; } }));
-      amt = round2(amt);
-      if (any && amt > 0) out.push({ key:`${siteCode}|${r.business_date}|${t.k}`, site:siteCode, date:r.business_date, tender:t.k, amount:amt, reportId:r.id, synthetic:!!r.synthetic,
-        from:addDays(r.business_date, t.lag[0]), to:addDays(r.business_date, t.lag[1]) });
-    });
-  });
-  return out.sort((a, b) => a.date.localeCompare(b.date) || TENDERS.findIndex(t => t.k === a.tender) - TENDERS.findIndex(t => t.k === b.tender));
+/* ── Matching: the rules are in core/bank-match.js, run by UC.reconcileBank. This adds the words shown on screen. ── */
+let reconMemo = {};
+const bankLinesFor = siteCode => UC.bankLines(siteCode);
+function bankNoteText(r) {
+  if (r.status === "PENDING") return r.pendingReason === "no_statement" ? "Waiting for a bank statement." : r.pendingReason === "before_coverage" ? "The statements loaded start after this settlement window." : `Within its window (to ${ddmmyy(r.to)}). It updates when a later statement brings the credit.`;
+  if (r.status === "MISSING") return `No ${tenderLabel(r.tender)} credit between ${ddmmyy(r.from)} and ${ddmmyy(r.to)}. Check the provider statement.`;
+  if (r.status === "VARIANCE") return "The bank credit differs from the EOS figure. Possibly a provider fee or a late sale in the same batch; fee rules are not set yet.";
+  if (r.status === "COMBINED") return `One credit covers ${r.group.length} days: ${r.group.map(d => ddmmyy(d)).join(", ")}.`;
+  if (r.status === "SPLIT") return "Two credits on the same day add up to the EOS figure.";
+  return "";
 }
 function bankRecon(siteCode) {
   const memoKey = `${siteCode}|${dataVer}`;
   if (reconMemo[memoKey]) return reconMemo[memoKey];
-  const lines = bankLinesFor(siteCode), exp = expectedFor(siteCode);
-  const credits = lines.filter(l => l.amount > 0), debits = lines.filter(l => l.amount < 0);
-  const coverage = lines.length ? lines[lines.length - 1].date : null;
-  const firstLine = lines.length ? lines[0].date : null;
-  const used = new Set(), res = new Map(); // expected key -> result
-  const inWin = (e, c, extra = 0) => c.date >= e.from && c.date <= addDays(e.to, extra);
-  const near = (a, b) => Math.abs(a - b) <= 0.005;
-  TENDERS.forEach(t => {
-    const E = exp.filter(e => e.tender === t.k), C = credits.filter(c => c.tender === t.k);
-    const open = () => E.filter(e => !res.has(e.key));
-    // 1. one credit for one day, exact
-    E.forEach(e => { const c = C.find(c => !used.has(c.k) && inWin(e, c) && near(c.amount, e.amount)); if (c) { used.add(c.k); res.set(e.key, { status:"MATCHED", credits:[c], diff:0 }); } });
-    // 2. one credit for several consecutive days (e.g. a weekend settled on Monday)
-    C.filter(c => !used.has(c.k)).forEach(c => {
-      const O = open().filter(e => e.from <= c.date && addDays(e.to, 3) >= c.date);
-      for (let i = 0; i < O.length && !used.has(c.k); i++) for (let len = 2; len <= 4 && i + len <= O.length; len++) {
-        const run = O.slice(i, i + len);
-        if (daysBetween(run[0].date, run[run.length - 1].date) > len + 1) break;
-        const sum = round2(run.reduce((a, e) => a + e.amount, 0));
-        if (near(sum, c.amount)) { used.add(c.k); run.forEach(e => res.set(e.key, { status:"COMBINED", credits:[c], diff:0, group:run.map(x => x.date) })); break; }
-      }
-    });
-    // 3. two credits for one day (e.g. one batch per terminal)
-    open().forEach(e => {
-      const W = C.filter(c => !used.has(c.k) && inWin(e, c));
-      for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) if (near(W[i].amount + W[j].amount, e.amount)) { used.add(W[i].k); used.add(W[j].k); res.set(e.key, { status:"SPLIT", credits:[W[i], W[j]], diff:0 }); return; }
-    });
-    // 4. a credit close to the expected amount: show the difference
-    open().forEach(e => {
-      const W = C.filter(c => !used.has(c.k) && inWin(e, c) && Math.abs(c.amount - e.amount) <= BANK_VARIANCE_BAND(e.amount)).sort((a, b) => Math.abs(a.amount - e.amount) - Math.abs(b.amount - e.amount));
-      if (W[0]) { used.add(W[0].k); res.set(e.key, { status:"VARIANCE", credits:[W[0]], diff:round2(W[0].amount - e.amount) }); }
-    });
-  });
-  const notes = new Map(state.bankNotes.filter(n => n.site === siteCode).map(n => [n.key, n]));
-  const rows = exp.map(e => {
-    const r = res.get(e.key);
-    let status = r?.status, note = "";
-    if (!r) {
-      if (!coverage || coverage < e.to) status = "PENDING";
-      else if (firstLine && firstLine > e.to) status = "PENDING"; // the statements loaded start after this window
-      else status = "MISSING";
-    }
-    if (status === "PENDING") note = !coverage ? "Waiting for a bank statement." : firstLine > e.to ? "The statements loaded start after this settlement window." : `Within its window (to ${ddmmyy(e.to)}). It updates when a later statement brings the credit.`;
-    if (status === "MISSING") note = `No ${tenderLabel(e.tender)} credit between ${ddmmyy(e.from)} and ${ddmmyy(e.to)}. Check the provider statement.`;
-    if (status === "VARIANCE") note = "The bank credit differs from the EOS figure. Possibly a provider fee or a late sale in the same batch; fee rules are not set yet.";
-    if (status === "COMBINED") note = `One credit covers ${r.group.length} days: ${r.group.map(d => ddmmyy(d)).join(", ")}.`;
-    if (status === "SPLIT") note = "Two credits on the same day add up to the EOS figure.";
-    const n = notes.get(e.key);
-    return { ...e, status, credits:r?.credits || [], diff:r ? r.diff : null, note, explained: n || null, open: ["VARIANCE","MISSING"].includes(status) && !n };
-  });
-  const unmatched = credits.filter(c => !used.has(c.k)).map(c => { const n = notes.get(c.k); return { ...c, explained:n || null, open:!n }; });
-  const counts = {}; Object.keys(BANK_STATUS).forEach(k => counts[k] = 0); rows.forEach(r => counts[r.explained ? "EXPLAINED" : r.status]++);
-  const sum = f => round2(rows.filter(f).reduce((a, r) => a + r.amount, 0));
-  const out = { site:siteCode, rows, unmatched, credits, debits, coverage, firstLine, counts,
-    expectedValue: sum(() => true), matchedValue: sum(r => ["MATCHED","COMBINED","SPLIT"].includes(r.status)),
-    openCount: rows.filter(r => r.open).length + unmatched.filter(u => u.open).length };
+  const out = UC.reconcileBank(siteCode, latestReports());
+  out.rows.forEach(r => { r.note = bankNoteText(r); });
   reconMemo = { [memoKey]: out, ...Object.fromEntries(Object.entries(reconMemo).filter(([k]) => k.endsWith("|" + dataVer))) };
   return out;
 }
@@ -230,7 +51,7 @@ function bankText(text, name, hash, opts = {}) {
   render(); scrollTop($("#bankImportCard")?.offsetTop - 20 || 0);
 }
 function importPreview() {
-  const bi = state.bankImport, parsed = readStatement(bi.rows, bi.det);
+  const bi = state.bankImport, parsed = readStatement(bi.rows, bi.det, TENDERS);
   const existing = new Set(bankLinesFor(bi.site).map(l => l.k)), occ = {};
   parsed.lines.forEach(l => { const base = `${l.date}|${l.desc}|${l.amount}`; occ[base] = (occ[base] || 0) + 1; l.k = lineKey(bi.site, l, occ[base]); l.dup = existing.has(l.k); });
   return parsed;
@@ -271,13 +92,8 @@ ACT.bankImportGo = async t => {
   const before = bankRecon(bi.site).rows.filter(r => r.credits.length).length;
   const res = { read:p.lines.length, added:fresh.length, dup:p.lines.length - fresh.length, errors:p.errors.length, credits:fresh.filter(l => l.amount > 0).length, debits:fresh.filter(l => l.amount < 0).length, from:p.from, to:p.to };
   if (fresh.length) {
-    const now = new Date().toISOString();
-    const doc = { id:newId("BST", bi.site, now.slice(0, 10)), site:bi.site, account:SITES[bi.site].bank.account, file_name:bi.file, sha256:bi.sha || null, synthetic:bi.synthetic,
-      uploaded_at:now, uploaded_by:state.user.id, uploaded_by_name:state.user.name, period_from:p.from, period_to:p.to,
-      columns:{ ...bi.det.map, order:bi.det.order, header:!!bi.det.header }, counts:res,
-      lines: fresh.map(l => ({ k:l.k, date:l.date, desc:l.desc, amount:l.amount, balance:l.balance, tender:l.tender })) };
-    try { await Store.put("bank_statements", doc); }
-    catch (e) { toast(`Could not save the statement (${e?.code || "error"})`); t.disabled = false; return; }
+    try { await UC.importStatement({ site:bi.site, fileName:bi.file, sha:bi.sha, synthetic:bi.synthetic, columns:{ ...bi.det.map, order:bi.det.order, header:!!bi.det.header }, lines:p.lines, counts:res }); }
+    catch (e) { toast(e?.message && e.code === "forbidden" ? e.message : `Could not save the statement (${e?.code || "error"})`); t.disabled = false; return; }
     dataVer++;
     res.newlyMatched = Math.max(0, bankRecon(bi.site).rows.filter(r => r.credits.length).length - before);
   }
@@ -299,8 +115,8 @@ ACT.bankExplain = t => {
 };
 ACT.bankExplainGo = async t => {
   const note = ($("#bnNote")?.value || "").trim(); if (!note) { $("#bnNote").setAttribute("aria-invalid", "true"); toast("Add a note to explain this item"); return; }
-  const doc = { id:"BN-" + (await sha256(new TextEncoder().encode(t.dataset.key)) || String(Date.now())).slice(0, 20), key:t.dataset.key, site:t.dataset.site, status:"EXPLAINED", note, by:state.user.id, by_name:state.user.name, at:new Date().toISOString() };
-  try { await Store.put("bank_notes", doc); dataVer++; closeSheet(); toast("Marked as explained"); render(); } catch (e) { toast(`Could not save (${e?.code || "error"})`); }
+  const id = "BN-" + (await sha256(new TextEncoder().encode(t.dataset.key)) || String(Date.now())).slice(0, 20);
+  try { await UC.explainBankItem(id, t.dataset.key, t.dataset.site, note); dataVer++; closeSheet(); toast("Marked as explained"); render(); } catch (e) { toast(e?.code === "forbidden" ? e.message : `Could not save (${e?.code || "error"})`); }
 };
 ACT.bankReopen = async t => { try { await Store.remove("bank_notes", t.dataset.id); dataVer++; closeSheet(); toast("Reopened"); render(); } catch (e) { toast(`Could not save (${e?.code || "error"})`); } };
 
@@ -354,5 +170,5 @@ function viewBank() {
         ${sts.length ? `<div class="stack">${sts.map(x => `<div class="row between" style="align-items:flex-start;border-top:1px solid var(--line-2);padding-top:8px"><div class="grow"><b style="overflow-wrap:anywhere">${esc(x.file_name)}</b>${x.synthetic ? ' <span class="pill">Synthetic</span>' : ""}<div class="small muted">${esc(ddmmyy(x.period_from))} to ${esc(ddmmyy(x.period_to))} · ${x.counts?.added ?? x.lines?.length} new lines, ${x.counts?.dup ?? 0} skipped</div><div class="small muted">Uploaded by ${esc(x.uploaded_by_name || "owner")}, ${esc(fmtStamp(x.uploaded_at, s.tz))}</div></div><button class="btn sm ghost" data-act="bankRemove" data-id="${esc(x.id)}" style="color:var(--danger)">Remove</button></div>`).join("")}</div>` : `<p class="small" style="margin:0">None yet.</p>`}
         <p class="small muted" style="margin:0">${m.debits.length} debit${m.debits.length === 1 ? "" : "s"} loaded (fuel invoices, fees, wages). Debits are kept but not matched in this version.</p></div>
     </div>
-    <div class="note-proto"><b>Rules used (placeholders to confirm):</b> ${TENDERS.map(t => `${t.label} T+${t.lag[0]} to T+${t.lag[1]}`).join(" · ")}. Exact to the cent; a credit within ${fmtMoney(100)} or 2% is shown as a Variance. One credit can cover several consecutive days (Combined), and two credits on one day can make up one figure (Split). EFTPOS includes cash-out given at the till. ${esc(BANK_NOT_MATCHED)} One bank account per site is assumed.</div>`;
+    <div class="note-proto"><b>Rules used (placeholders to confirm):</b> ${TENDERS.map(t => `${t.label} T+${t.lag[0]} to T+${t.lag[1]}`).join(" · ")}. Exact to the cent; a credit within ${fmtMoney(SETTINGS.bank.varianceMin)} or ${SETTINGS.bank.variancePct}% is shown as a Variance. The administrator sets these in Rules. One credit can cover several consecutive days (Combined), and two credits on one day can make up one figure (Split). EFTPOS includes cash-out given at the till. ${esc(BANK_NOT_MATCHED)} One bank account per site is assumed.</div>`;
 }
