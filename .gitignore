@@ -1,0 +1,4 @@
+.DS_Store
+tools/private_terms.txt
+*.zip
+__pycache__/
