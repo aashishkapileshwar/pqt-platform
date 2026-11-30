@@ -97,12 +97,14 @@ function viewOwnerReport() {
   const e = upgradeEos(JSON.parse(JSON.stringify(r)));
   const payRows = s.payments.filter(p => s.columns.some(c => isNum(e.pay[p]?.[c])));
   const bankRows = bankRecon(r.site).rows.filter(x => x.date === r.business_date), bOpen = bankRows.filter(x => x.open).length;
-  const rv = reviewStatus(r), tab = state.ownerTab;
+  const rv = reviewStatus(r), tab = state.ownerTab, sum = auditSummary(r.audit || []);
   const tabs = [["shift", `Shift check (Day 1)`, d.length ? `<span class="badge" style="background:${needsReview(r) ? "var(--bad)" : "var(--ink-3)"}">${d.length}</span>` : ""],
-    ["bank", "Bank settlement (Day 2)", bOpen ? `<span class="badge">${bOpen}</span>` : ""], ["entries", "Staff entries", ""]];
+    ["bank", "Bank settlement (Day 2)", bOpen ? `<span class="badge">${bOpen}</span>` : ""], ["entries", "Staff entries", ""],
+    ["history", "History", sum.edits ? `<span class="badge" style="background:var(--ink-3)">${sum.edits}</span>` : ""]];
   let body = "";
   if (tab === "shift") body = `
     ${fc ? `<div class="banner info">${ICON.info}<div>At the first check, <b>${fc.entry_diffs}</b> entr${fc.entry_diffs === 1 ? "y" : "ies"} differed from the receipts${fixed ? `; staff corrected <b>${fixed}</b> before submitting` : ""}. Checks run: ${r.checks_run || 1}.</div></div>` : ""}
+    ${sum.edits ? `<div class="banner ${sum.afterCheck ? "warn" : "info"}">${ICON.history}<div>Staff changed <b>${sum.edits}</b> figure${sum.edits === 1 ? "" : "s"} they had already entered${sum.afterCheck ? `, <b>${sum.afterCheck}</b> of them after seeing the check against the receipts` : ""}. <button class="linkbtn" data-act="ownerTab" data-v="history">See the history</button></div></div>` : ""}
     ${entry.length ? `<div class="stack"><h3>Entries that still differ from the receipts</h3>${entry.map(x => flagCard(x, "entry", true, x.reason)).join("")}</div>` : ""}
     ${shift.length ? `<div class="stack"><h3>Shift discrepancies</h3>${shift.map(x => flagCard(x, "shift", true, x.reason)).join("")}</div>` : ""}
     ${!d.length && r.discrepancies ? `<div class="banner ok">${ICON.check}<div>No flags. Staff entries matched the receipts and the till was within tolerance.</div></div>` : ""}
@@ -110,6 +112,7 @@ function viewOwnerReport() {
     ${(r.linked_receipts || []).length ? `<div class="card"><h3>Receipts</h3><div class="btnrow">${r.linked_receipts.map(id => `<button class="btn sm" style="flex:none" data-act="openRec" data-id="${esc(id)}">${esc(receiptShort(id))}</button>`).join("")}</div></div>` : r.synthetic ? `<p class="small muted" style="margin:0">Synthetic report: there are no receipt photos.</p>` : ""}`;
   else if (tab === "bank") body = `${bankRows.length ? bankRowsHtml(bankRows, { noDate:true }) : `<div class="empty">${ICON.bank}<div><b>No card or cash settlements expected</b></div></div>`}
     <p class="small muted" style="margin:0">Expected amounts are the EOS figures staff submitted. ${esc(BANK_NOT_MATCHED)} <button class="linkbtn" data-act="go" data-v="bank">Upload a statement on the Bank page</button>.</p>`;
+  else if (tab === "history") body = historyHtml(r);
   else body = `<div class="card"><div class="minitable"><table><thead><tr><th>Payment</th>${s.columns.map(c => `<th>${esc(c)}</th>`).join("")}<th>Total</th></tr></thead><tbody>
       ${payRows.map(p => `<tr><td>${esc(p)}</td>${s.columns.map(c => `<td class="mono" style="text-align:right">${esc(isNum(e.pay[p][c]) ? fmtNum(e.pay[p][c]) : "—")}</td>`).join("")}<td class="mono" style="text-align:right;font-weight:600">${esc(fmtNum(round2(s.columns.reduce((a, c) => a + (e.pay[p][c] || 0), 0))))}</td></tr>`).join("")}
       </tbody></table></div>
@@ -157,3 +160,28 @@ ACT.reviewGo = async t => {
   try { await UC.setReview(t.dataset.id, to, note); closeSheet(); toast(`Status: ${REVIEW[to].label}`); render(); }
   catch (e) { toast(e instanceof ReviewError || e instanceof UseCaseError ? e.message : `Could not save (${e?.code || "error"})`); }
 };
+
+/* ── History: every change staff made to the report and its receipts (rules in core/audit.js) ── */
+const AUDIT_ACTION = { edit:"Changed a figure", demo:"Typed demo entries", zero_blanks:"Filled blank cells", check:"Checked against the receipts", draft_saved:"Saved a draft",
+  submitted:"Submitted", captured:"Captured a receipt", read:"Receipt read", correct:"Corrected a receipt figure", confirmed:"Confirmed the receipt figures" };
+const auditVal = v => v === null || v === undefined || v === "" ? "blank" : typeof v === "number" ? fmtNum(v) : String(v);
+function auditRows(list, tz, src) {
+  return list.map(a => `<div class="ev"><span class="d"${a.field ? ' style="background:var(--warn)"' : ""}></span><div class="grow">
+      <b>${esc(AUDIT_ACTION[a.action] || a.action)}</b>${src ? ` <span class="small muted">· ${esc(src)}</span>` : ""}${a.phase === "after_check" ? ' <span class="pill warn">After the check</span>' : ""}
+      <div class="small muted">${esc(a.by_name || (a.by ? "Staff" : "System"))} · ${esc(fmtStamp(a.at, tz))}</div>
+      ${a.field ? `<div class="small"><b>${esc(a.label || a.field)}</b>: <span class="mono">${esc(auditVal(a.from))}</span> → <span class="mono">${esc(auditVal(a.to))}</span></div>` : a.detail ? `<div class="small">${esc(a.detail)}</div>` : ""}</div></div>`).join("");
+}
+function historyHtml(r) {
+  const s = SITES[r.site], recs = (r.linked_receipts || []).map(id => state.receipts.find(x => x.id === id)).filter(Boolean);
+  const own = (r.audit || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+  const recEvents = recs.flatMap(x => (x.audit || []).map(a => ({ ...a, _src:`${typeLabel(rType(x))}${x.pos ? " " + x.pos : ""}` })))
+    .concat(recs.filter(x => !(x.audit || []).length && (x.corrections || []).length).flatMap(x => x.corrections.map(c => ({ action:"correct", field:c.field, label:KF_LABEL[c.field] || c.field, from:c.from, to:c.to, at:c.at, by:c.by, _src:typeLabel(rType(x)) }))))
+    .sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+  const sum = auditSummary(own);
+  return `<div class="card"><h3>EOS report</h3>
+      <p class="small muted" style="margin:0">${sum.edits ? `${sum.edits} change${sum.edits === 1 ? "" : "s"} to figures already entered (${sum.afterCheck} after a check), ${sum.checks} check${sum.checks === 1 ? "" : "s"} run.` : own.length ? "No figures were changed after they were first entered." : r.synthetic ? "Synthetic reports have no history." : "No history recorded (submitted before v0.8)."} Typing a figure into a blank cell for the first time isn't listed. Submitted reports can't be changed.</p>
+      ${own.length ? `<div class="timeline">${auditRows(own, s.tz)}</div>` : ""}</div>
+    <div class="card"><h3>Receipts</h3>
+      <p class="small muted" style="margin:0">Captures, AI readings, and every figure staff changed from what the AI read before confirming. Receipts can't be changed once confirmed or once the day is submitted.</p>
+      ${recEvents.length ? `<div class="timeline">${recEvents.map(a => auditRows([a], s.tz, a._src)).join("")}</div>` : `<p class="small" style="margin:0">${recs.length ? "No changes recorded." : "No receipts linked to this report."}</p>`}</div>`;
+}

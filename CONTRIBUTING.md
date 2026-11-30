@@ -26,6 +26,7 @@ The code follows clean architecture (see [docs/architecture.md](docs/architectur
 | `app/js/core/review.js` | Core | Owner review workflow (Open → Investigating → Resolved → Approved) |
 | `app/js/core/settings.js` | Core | Default settings, validation, change list, versions |
 | `app/js/core/accuracy.js` | Core | How often staff corrected AI-read figures |
+| `app/js/core/audit.js` | Core | Submitted days are final (locks); change history of EOS figures and receipt corrections |
 | `app/js/config.js` | Configuration | Site templates, demo accounts, roles, permissions, routes, default thresholds. Shared: change with care |
 | `app/js/usecases/usecases.js` | Use cases | Save settings, change review status, import a statement, reconcile the bank, explain an item |
 | `app/js/adapters/store.js` | Adapter | State, storage (shared database or this browser), Claude capabilities. Add a collection in `COLLECTIONS` |

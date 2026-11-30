@@ -44,7 +44,7 @@ flowchart LR
 ### What's still mixed
 Honest list, to tidy in later pull requests:
 - The staff check `compareEos` (in `ui/eos.js`) still reads receipts from page state. It should move to `core/` with receipts passed in.
-- Many screens still read `state` arrays directly for display. Writes for settings, reviews and bank statements go through use cases; receipt capture and EOS submit don't yet.
+- Many screens still read `state` arrays directly for display. Writes for settings, reviews, bank statements, receipts and EOS reports go through use cases.
 - Classic scripts share globals. That keeps the no-build rule but relies on load order (`app/index.html`).
 
 ## Roles and separation of duties
@@ -55,6 +55,13 @@ Honest list, to tidy in later pull requests:
 | Administrator | Sites, Rules, Users, Reading accuracy, Change log | See shift money or bank figures |
 
 The owner can see every configuration change, so a loosened tolerance can't go unnoticed. Users are suspended, never deleted, so past actions stay traceable. An administrator can't remove their own access.
+
+## Submitted means final, and changes are kept
+- Staff can't amend a submitted EOS report, submit a second one for the same day, or add or change that day's receipts. The rules are in `core/audit.js` and enforced in the use cases (`UC.saveEosReport`, `UC.saveReceipt`), not only by hiding buttons.
+- While the report is a draft, every figure staff change after first typing it is recorded: who, when, old and new value, and whether it was before or after the check against the receipts. Checks, demo entry, draft saves and the submission are recorded too.
+- For receipts: capture, AI reading, each figure staff changed from the AI reading, and confirmation. Confirmed receipts can't be changed.
+- The owner sees it on each report's **History** tab, with a note on the Shift check tab when figures were changed after the check.
+- Limit: in this demo the history is stored with the record, in the browser or the Claude database. A production back end should write it to an append-only store that staff can't reach.
 
 ## Configuration as versioned data
 Thresholds (till tolerance per site, bank variance band, settlement windows), site names, bank account labels and users are **settings**, stored as versions in the `config_versions` collection. Each save:

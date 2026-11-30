@@ -28,6 +28,21 @@ const UC = {
     return doc;
   },
 
+  /* ── Staff: EOS report and receipts. A submitted day is final (core/audit.js). ── */
+  dayLocked(site, date) { return dayLocked(Ports.repo.list("eos_reports"), site, date); },
+  async saveEosReport(doc) {
+    requirePerm("eos.submit");
+    assertCanSaveEos(Ports.repo.list("eos_reports"), doc);
+    await Ports.repo.put("eos_reports", JSON.parse(JSON.stringify(doc)));
+    return doc;
+  },
+  async saveReceipt(doc) {
+    requirePerm("eos.capture");
+    assertCanSaveReceipt(Ports.repo.list("eos_reports"), Ports.repo.list("receipts"), doc);
+    await Ports.repo.put("receipts", doc);
+    return doc;
+  },
+
   /* ── Owner review of a flagged EOS report ── */
   async setReview(reportId, to, note) {
     requirePerm("recon.review");

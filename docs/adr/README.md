@@ -9,3 +9,4 @@ Short notes on decisions that shape the code: the context, the decision and what
 | [0004](0004-versioned-settings.md) | Settings as versioned data with a change log | Accepted |
 | [0005](0005-deploy-from-actions.md) | Deploy from GitHub Actions and measure DORA metrics | Accepted |
 | [0006](0006-two-front-ends.md) | A website for owners and admins, a separate phone app for staff | Accepted |
+| [0007](0007-submitted-is-final.md) | Submitted reports are final; staff changes are recorded | Accepted |

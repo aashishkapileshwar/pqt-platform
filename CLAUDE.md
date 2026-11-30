@@ -11,6 +11,7 @@ This is a public repo for the Pearl Energy End of Shift reconciliation proof of 
 - **Delivery (DORA):** small pull requests; CI must pass; fix broken releases with a revert or a `hotfix/...` branch and an `incident` issue. See `docs/dora.md`.
 - **No build step:** plain classic scripts sharing globals, loaded in the order in `app/index.html`. No frameworks or bundlers unless both people agree.
 - **The app is read only:** it never writes to the POS (Idealpos), the forecourt controller, the bank or Xero. It informs; the owner decides.
+- **Submitted is final:** staff can't amend a submitted EOS report or change that day's receipts; every change staff make before submitting is recorded (`core/audit.js`). Don't add an amend path for staff; corrections go through the owner's review.
 - **Reconciliation rules:**
   - Missing data is not zero.
   - A bank or receipt match is a rule, not AI.

@@ -12,7 +12,7 @@ const SITES = {
 const PAY_KEY = { "EFTPOS":"tender_eftpos", "Manual EFTPOS":"tender_manual_eftpos", "AMEX":"tender_amex", "Mobil Card":"tender_mobil_card",
   "Motor Pass":"tender_motor_pass", "Fleet Card":"tender_fleet_card", "Accounts":"tender_account", "Paid In":"paid_in", "Paid Out":"paid_out", "Safe Drop":"safe_drop" };
 const DEFAULT_TILL_TOLERANCE = 5.00; // proposed till tolerance in AUD; the administrator sets it per site (Rules)
-const APP_VERSION = "0.7"; // the deploy workflow stamps this with the commit into version.json
+const APP_VERSION = "0.8"; // the deploy workflow stamps this with the commit into version.json
 /* Two front ends share this code: the website (app/index.html) and the staff phone app (mobile/index.html,
    which sets <html data-surface="mobile">). The phone app is for site staff only; owners and administrators use the website. */
 const SURFACE = document.documentElement.dataset.surface === "mobile" ? "mobile" : "web";
